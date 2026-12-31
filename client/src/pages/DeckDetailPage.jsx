@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
+import SummaryPanel from '../components/SummaryPanel.jsx';
+import FlashcardPanel from '../components/FlashcardPanel.jsx';
+import QuizPanel from '../components/QuizPanel.jsx';
 import { apiRequest } from '../lib/api.js';
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 export default function DeckDetailPage() {
   const { deckId } = useParams();
@@ -12,6 +22,7 @@ export default function DeckDetailPage() {
   const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   // Add note tabs: "paste" | "upload"
   const [noteMode, setNoteMode] = useState('paste');
@@ -19,6 +30,10 @@ export default function DeckDetailPage() {
   const [noteContent, setNoteContent] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [addingNote, setAddingNote] = useState(false);
+
+  // Selected note & AI Studio tab
+  const [selectedNoteId, setSelectedNoteId] = useState(null);
+  const [aiTab, setAiTab] = useState('summary'); // "summary" | "flashcards" | "quiz"
 
   // Edit note state
   const [editingNoteId, setEditingNoteId] = useState(null);
@@ -36,8 +51,12 @@ export default function DeckDetailPage() {
     setError('');
     try {
       const data = await apiRequest(`/api/decks/${deckId}`);
+      const loadedNotes = data.notes || [];
       setDeck(data.deck);
-      setNotes(data.notes || []);
+      setNotes(loadedNotes);
+      setSelectedNoteId((prev) =>
+        prev && loadedNotes.some((n) => n.id === prev) ? prev : loadedNotes[0]?.id || null
+      );
     } catch (err) {
       setError(err.message);
     } finally {
@@ -49,9 +68,13 @@ export default function DeckDetailPage() {
     loadDeck();
   }, [loadDeck]);
 
+  const selectedNote = notes.find((n) => n.id === selectedNoteId) || null;
+
   async function handleAddPasteNote(e) {
     e.preventDefault();
+    if (addingNote) return;
     setError('');
+    setSuccessMessage('');
     setAddingNote(true);
     try {
       const data = await apiRequest(`/api/decks/${deckId}/notes`, {
@@ -59,8 +82,10 @@ export default function DeckDetailPage() {
         body: { title: noteTitle, content: noteContent },
       });
       setNotes((prev) => [...prev, data.note]);
+      setSelectedNoteId(data.note.id);
       setNoteTitle('');
       setNoteContent('');
+      setSuccessMessage('Note saved successfully.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -70,11 +95,13 @@ export default function DeckDetailPage() {
 
   async function handleUploadNote(e) {
     e.preventDefault();
+    if (addingNote) return;
     if (!selectedFile) {
-      setError('Please choose a .txt or .md file first.');
+      setError('Please choose a .txt, .md, or .pdf file first.');
       return;
     }
     setError('');
+    setSuccessMessage('');
     setAddingNote(true);
     try {
       const formData = new FormData();
@@ -84,6 +111,8 @@ export default function DeckDetailPage() {
         body: formData,
       });
       setNotes((prev) => [...prev, data.note]);
+      setSelectedNoteId(data.note.id);
+      setSuccessMessage(`Uploaded "${data.note.fileName || data.note.title}" successfully.`);
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (err) {
@@ -103,6 +132,7 @@ export default function DeckDetailPage() {
   async function handleSaveNote(e, noteId) {
     e.preventDefault();
     setError('');
+    setSuccessMessage('');
     setSavingNoteId(noteId);
     try {
       const data = await apiRequest(`/api/decks/${deckId}/notes/${noteId}`, {
@@ -111,6 +141,7 @@ export default function DeckDetailPage() {
       });
       setNotes((prev) => prev.map((n) => (n.id === noteId ? data.note : n)));
       setEditingNoteId(null);
+      setSuccessMessage('Note updated.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -120,11 +151,19 @@ export default function DeckDetailPage() {
 
   async function handleDeleteNote(noteId) {
     setError('');
+    setSuccessMessage('');
     setDeletingNoteId(noteId);
     try {
       await apiRequest(`/api/decks/${deckId}/notes/${noteId}`, { method: 'DELETE' });
-      setNotes((prev) => prev.filter((n) => n.id !== noteId));
+      setNotes((prev) => {
+        const remaining = prev.filter((n) => n.id !== noteId);
+        if (selectedNoteId === noteId) {
+          setSelectedNoteId(remaining[0]?.id || null);
+        }
+        return remaining;
+      });
       setConfirmDeleteNoteId(null);
+      setSuccessMessage('Note and its AI study data were deleted.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -144,6 +183,10 @@ export default function DeckDetailPage() {
     }
   }
 
+  function handleSummaryUpdated(updatedNote) {
+    setNotes((prev) => prev.map((n) => (n.id === updatedNote.id ? updatedNote : n)));
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Navbar />
@@ -158,6 +201,12 @@ export default function DeckDetailPage() {
         {error && (
           <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
+          </div>
+        )}
+
+        {successMessage && (
+          <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            {successMessage}
           </div>
         )}
 
@@ -253,7 +302,7 @@ export default function DeckDetailPage() {
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Upload .txt / .md
+                    Upload .txt / .md / .pdf
                   </button>
                 </div>
               </div>
@@ -302,40 +351,95 @@ export default function DeckDetailPage() {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept=".txt,.md,text/plain,text/markdown"
+                      accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf"
                       onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
                       className="mx-auto block text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
                     />
                     <p className="mt-2 text-xs text-slate-500">
-                      Supports UTF-8 <code>.txt</code> and <code>.md</code> files up to 1 MB.
+                      Supports <code>.txt</code> and <code>.md</code> (max 1 MB) and text-based{' '}
+                      <code>.pdf</code> files (max 10 MB).
                     </p>
+                    {selectedFile && (
+                      <div className="mx-auto mt-3 inline-flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-xs text-slate-700 ring-1 ring-slate-200">
+                        <span className="font-medium">{selectedFile.name}</span>
+                        <span className="text-slate-400">•</span>
+                        <span>{selectedFile.type || 'Unknown type'}</span>
+                        <span className="text-slate-400">•</span>
+                        <span>{formatBytes(selectedFile.size)}</span>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="submit"
                     disabled={addingNote || !selectedFile}
                     className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
                   >
-                    {addingNote ? 'Uploading...' : 'Upload note'}
+                    {addingNote ? 'Uploading & extracting text...' : 'Upload note'}
                   </button>
                 </form>
               )}
             </section>
 
-            {/* Future Milestone 3 slot */}
-            <section className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-5">
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            {/* AI Study Studio */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="mb-5 flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-indigo-900">
-                    Coming in Milestone 3: PDF Upload &amp; Gemini AI Study Tools
-                  </h3>
-                  <p className="text-xs text-indigo-700">
-                    This deck&apos;s notes are ready for future AI-generated summaries and flashcards.
+                  <h2 className="text-lg font-semibold text-slate-900">AI Study Studio</h2>
+                  <p className="text-xs text-slate-500">
+                    Generate summaries, flashcards, and quizzes from any saved note.
                   </p>
                 </div>
-                <span className="inline-flex w-fit rounded-full bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200">
-                  Planned
-                </span>
+
+                {notes.length > 0 && (
+                  <select
+                    value={selectedNoteId || ''}
+                    onChange={(e) => setSelectedNoteId(e.target.value)}
+                    aria-label="Select a note for AI tools"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                  >
+                    {notes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
+
+              {!selectedNote ? (
+                <p className="text-sm text-slate-500">
+                  Add a study note above to unlock AI summaries, flashcards, and quizzes.
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  <div className="inline-flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs font-medium">
+                    {[
+                      ['summary', 'Summary'],
+                      ['flashcards', 'Flashcards'],
+                      ['quiz', 'Quiz'],
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setAiTab(key)}
+                        className={`rounded-lg px-3.5 py-2 transition ${
+                          aiTab === key
+                            ? 'bg-white text-indigo-700 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {aiTab === 'summary' && (
+                    <SummaryPanel note={selectedNote} onSummaryUpdated={handleSummaryUpdated} />
+                  )}
+                  {aiTab === 'flashcards' && <FlashcardPanel note={selectedNote} />}
+                  {aiTab === 'quiz' && <QuizPanel note={selectedNote} />}
+                </div>
+              )}
             </section>
 
             {/* Notes list */}
@@ -344,108 +448,131 @@ export default function DeckDetailPage() {
 
               {notes.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-                  No notes yet. Paste text or upload a <code>.txt</code>/<code>.md</code> file above.
+                  No notes yet. Paste text or upload a <code>.txt</code>, <code>.md</code>, or{' '}
+                  <code>.pdf</code> file above.
                 </div>
               ) : (
-                notes.map((note) => (
-                  <article
-                    key={note.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-                  >
-                    {editingNoteId === note.id ? (
-                      <form onSubmit={(e) => handleSaveNote(e, note.id)} className="space-y-3">
-                        <input
-                          type="text"
-                          required
-                          maxLength={120}
-                          value={editNoteTitle}
-                          onChange={(e) => setEditNoteTitle(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"
-                          aria-label="Edit note title"
-                        />
-                        <textarea
-                          rows={5}
-                          required
-                          value={editNoteContent}
-                          onChange={(e) => setEditNoteContent(e.target.value)}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                          aria-label="Edit note content"
-                        />
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="submit"
-                            disabled={savingNoteId === note.id}
-                            className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
-                          >
-                            {savingNoteId === note.id ? 'Saving...' : 'Save'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingNoteId(null)}
-                            className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    ) : (
-                      <>
-                        <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <h3 className="text-base font-semibold text-slate-900">{note.title}</h3>
-                            <span className="mt-1 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
-                              {note.source === 'upload' && note.fileName
-                                ? `Uploaded: ${note.fileName}`
-                                : 'Pasted note'}
-                            </span>
+                notes.map((note) => {
+                  const isSelected = note.id === selectedNoteId;
+                  return (
+                    <article
+                      key={note.id}
+                      className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
+                        isSelected ? 'border-indigo-300 ring-1 ring-indigo-100' : 'border-slate-200'
+                      }`}
+                    >
+                      {editingNoteId === note.id ? (
+                        <form onSubmit={(e) => handleSaveNote(e, note.id)} className="space-y-3">
+                          <input
+                            type="text"
+                            required
+                            maxLength={120}
+                            value={editNoteTitle}
+                            onChange={(e) => setEditNoteTitle(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"
+                            aria-label="Edit note title"
+                          />
+                          <textarea
+                            rows={5}
+                            required
+                            value={editNoteContent}
+                            onChange={(e) => setEditNoteContent(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                            aria-label="Edit note content"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="submit"
+                              disabled={savingNoteId === note.id}
+                              className="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+                            >
+                              {savingNoteId === note.id ? 'Saving...' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingNoteId(null)}
+                              className="rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h3 className="text-base font-semibold text-slate-900">{note.title}</h3>
+                              <div className="mt-1 flex flex-wrap items-center gap-2">
+                                <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                                  {note.source === 'upload' && note.fileName
+                                    ? `Uploaded: ${note.fileName}`
+                                    : 'Pasted note'}
+                                </span>
+                                {note.aiSummary && (
+                                  <span className="inline-block rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">
+                                    Summary saved
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {confirmDeleteNoteId === note.id ? (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-medium text-red-700">Delete note?</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteNoteId(null)}
+                                  className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingNoteId === note.id}
+                                  onClick={() => handleDeleteNote(note.id)}
+                                  className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+                                >
+                                  {deletingNoteId === note.id ? 'Deleting...' : 'Confirm Delete'}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedNoteId(note.id);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                  }}
+                                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                                >
+                                  {isSelected ? 'Selected for AI' : 'Use in AI Studio'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditNote(note)}
+                                  className="text-xs font-medium text-slate-500 hover:text-slate-800"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteNoteId(note.id)}
+                                  className="text-xs font-medium text-red-600 hover:text-red-700"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            )}
                           </div>
 
-                          {confirmDeleteNoteId === note.id ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-medium text-red-700">Delete note?</span>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteNoteId(null)}
-                                className="rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                disabled={deletingNoteId === note.id}
-                                onClick={() => handleDeleteNote(note.id)}
-                                className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
-                              >
-                                {deletingNoteId === note.id ? 'Deleting...' : 'Confirm Delete'}
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => startEditNote(note)}
-                                className="text-xs font-medium text-slate-500 hover:text-slate-800"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteNoteId(note.id)}
-                                className="text-xs font-medium text-red-600 hover:text-red-700"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                          {note.content}
-                        </p>
-                      </>
-                    )}
-                  </article>
-                ))
+                          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                            {note.content}
+                          </p>
+                        </>
+                      )}
+                    </article>
+                  );
+                })
               )}
             </section>
           </div>

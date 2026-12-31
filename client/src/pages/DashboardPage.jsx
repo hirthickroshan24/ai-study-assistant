@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar.jsx';
+import QuizHistoryPanel from '../components/QuizHistoryPanel.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiRequest } from '../lib/api.js';
 
@@ -350,6 +351,8 @@ export default function DashboardPage() {
             ))}
           </div>
         )}
+
+        <QuizHistoryPanel />
       </main>
     </div>
   );

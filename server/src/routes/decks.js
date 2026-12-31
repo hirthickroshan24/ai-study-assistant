@@ -1,13 +1,17 @@
+import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { Deck } from '../models/Deck.js';
 import { Note } from '../models/Note.js';
+import { Flashcard } from '../models/Flashcard.js';
+import { Quiz } from '../models/Quiz.js';
 import { requireAuth } from '../middleware/auth.js';
 import { buildDeckUpdate, buildNoteUpdate } from '../lib/updates.js';
 import {
   InputError,
-  MAX_UPLOAD_BYTES,
+  MAX_PDF_UPLOAD_BYTES,
   notePayloadFromPaste,
+  notePayloadFromPdf,
   notePayloadFromUpload,
 } from '../lib/noteText.js';
 
@@ -16,7 +20,7 @@ router.use(requireAuth); // Every deck route needs a logged-in user.
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+  limits: { fileSize: MAX_PDF_UPLOAD_BYTES, files: 1 },
 });
 
 /** Runs multer for an optional "file" field, and maps its errors to clean JSON responses. */
@@ -24,7 +28,9 @@ function optionalFile(req, res, next) {
   upload.single('file')(req, res, (err) => {
     if (!err) return next();
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ error: `File must be ${MAX_UPLOAD_BYTES / 1024} KB or smaller` });
+      return res
+        .status(413)
+        .json({ error: `File must be ${MAX_PDF_UPLOAD_BYTES / (1024 * 1024)} MB or smaller` });
     }
     return res.status(400).json({ error: 'Could not read the uploaded file' });
   });
@@ -96,6 +102,8 @@ router.delete('/:id', async (req, res, next) => {
     const result = await Deck.deleteOne({ _id: req.params.id, owner: req.user._id });
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Deck not found' });
     await Note.deleteMany({ deck: req.params.id, owner: req.user._id });
+    await Flashcard.deleteMany({ deck: req.params.id, owner: req.user._id });
+    await Quiz.deleteMany({ deck: req.params.id, owner: req.user._id });
     return res.status(204).end();
   } catch (err) {
     return next(err);
@@ -110,7 +118,13 @@ router.post('/:id/notes', optionalFile, async (req, res, next) => {
     const deckExists = await Deck.exists({ _id: req.params.id, owner: req.user._id });
     if (!deckExists) return res.status(404).json({ error: 'Deck not found' });
 
-    const fields = req.file ? notePayloadFromUpload(req.file) : notePayloadFromPaste(req.body);
+    let fields;
+    if (req.file) {
+      const ext = path.extname(path.basename(req.file.originalname || '')).toLowerCase();
+      fields = ext === '.pdf' ? await notePayloadFromPdf(req.file) : notePayloadFromUpload(req.file);
+    } else {
+      fields = notePayloadFromPaste(req.body);
+    }
     const note = await Note.create({ ...fields, deck: req.params.id, owner: req.user._id });
     return res.status(201).json({ note });
   } catch (err) {
@@ -153,6 +167,8 @@ router.delete('/:id/notes/:noteId', async (req, res, next) => {
       owner: req.user._id,
     });
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Note not found' });
+    await Flashcard.deleteMany({ note: req.params.noteId, owner: req.user._id });
+    await Quiz.deleteMany({ note: req.params.noteId, owner: req.user._id });
     return res.status(204).end();
   } catch (err) {
     return next(err);

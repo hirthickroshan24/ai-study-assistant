@@ -1,8 +1,12 @@
 import path from 'node:path';
+import { extractText, getDocumentProxy } from 'unpdf';
 
 export const MAX_NOTE_CHARS = 100_000; // Keeps each note well under MongoDB's 16 MB document limit.
-export const MAX_UPLOAD_BYTES = 1024 * 1024; // 1 MB upload limit.
+export const MAX_UPLOAD_BYTES = 1024 * 1024; // 1 MB limit for .txt and .md uploads.
+export const MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB limit for .pdf uploads.
 export const ALLOWED_UPLOAD_EXTENSIONS = ['.txt', '.md'];
+export const ALLOWED_PDF_MIME_TYPES = ['application/pdf', 'application/octet-stream'];
+const PDF_SIGNATURE = '%PDF-';
 const MAX_TITLE_CHARS = 120;
 
 /** An error caused by bad user input. Routes turn it into a 400 or 415 response. */
@@ -63,5 +67,68 @@ export function notePayloadFromUpload(file) {
   const content = validateNoteContent(normalizeNoteText(text));
   const baseName = fileName.slice(0, fileName.length - extension.length);
   const title = cleanTitle(baseName) || 'Uploaded note';
+  return { title, content, source: 'upload', fileName };
+}
+
+/**
+ * Extracts readable text from a PDF buffer using unpdf (native ESM, no native deps).
+ */
+export async function extractPdfText(buffer) {
+  let pdf;
+  try {
+    pdf = await getDocumentProxy(new Uint8Array(buffer));
+    const result = await extractText(pdf, { mergePages: true });
+    if (Array.isArray(result?.text)) return result.text.join('\n');
+    return typeof result?.text === 'string' ? result.text : '';
+  } catch {
+    throw new InputError('Could not read the PDF file. It may be corrupted or encrypted.', 400);
+  } finally {
+    if (pdf && typeof pdf.destroy === 'function') {
+      await pdf.destroy().catch(() => {});
+    }
+  }
+}
+
+/**
+ * Validates and extracts text from an uploaded PDF file (multer file object).
+ */
+export async function notePayloadFromPdf(file, { extractor = extractPdfText } = {}) {
+  const fileName = path.basename(file?.originalname || 'upload.pdf');
+  const extension = path.extname(fileName).toLowerCase();
+  if (extension !== '.pdf') {
+    throw new InputError('Only .pdf files are accepted by this handler', 415);
+  }
+
+  const mime = typeof file?.mimetype === 'string' ? file.mimetype.toLowerCase().trim() : '';
+  if (mime && !ALLOWED_PDF_MIME_TYPES.includes(mime)) {
+    throw new InputError('Invalid MIME type for PDF upload', 415);
+  }
+
+  const buffer = file?.buffer;
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    throw new InputError('PDF file is empty', 400);
+  }
+
+  if (buffer.length > MAX_PDF_UPLOAD_BYTES) {
+    throw new InputError(`PDF file must be ${MAX_PDF_UPLOAD_BYTES / (1024 * 1024)} MB or smaller`, 413);
+  }
+
+  // Verify the PDF magic header bytes ("%PDF-").
+  if (buffer.subarray(0, PDF_SIGNATURE.length).toString('ascii') !== PDF_SIGNATURE) {
+    throw new InputError('File does not have a valid PDF signature', 415);
+  }
+
+  const rawText = await extractor(buffer);
+  const normalized = normalizeNoteText(rawText);
+  if (!normalized) {
+    throw new InputError(
+      'No extractable text found in this PDF. Scanned or image-only PDFs are not supported yet.',
+      422
+    );
+  }
+
+  const content = validateNoteContent(normalized);
+  const baseName = fileName.slice(0, fileName.length - extension.length);
+  const title = cleanTitle(baseName) || 'Uploaded PDF note';
   return { title, content, source: 'upload', fileName };
 }
