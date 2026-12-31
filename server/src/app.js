@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/auth.js';
+import deckRoutes from './routes/decks.js';
 
 /**
  * Builds the Express app. Kept separate from listen() so tests can import it.
@@ -13,6 +14,7 @@ export function createApp() {
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api/auth', authRoutes);
+  app.use('/api/decks', deckRoutes);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
