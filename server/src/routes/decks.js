@@ -3,6 +3,7 @@ import multer from 'multer';
 import { Deck } from '../models/Deck.js';
 import { Note } from '../models/Note.js';
 import { requireAuth } from '../middleware/auth.js';
+import { buildDeckUpdate, buildNoteUpdate } from '../lib/updates.js';
 import {
   InputError,
   MAX_UPLOAD_BYTES,
@@ -31,13 +32,14 @@ function optionalFile(req, res, next) {
 
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(value);
 
-// POST /api/decks  { title, description? }
+// POST /api/decks  { title, description?, subject? }
 router.post('/', async (req, res, next) => {
   try {
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     if (!title) return res.status(400).json({ error: 'title is required' });
     const description = typeof req.body?.description === 'string' ? req.body.description : '';
-    const deck = await Deck.create({ owner: req.user._id, title, description });
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject : '';
+    const deck = await Deck.create({ owner: req.user._id, title, description, subject });
     return res.status(201).json({ deck });
   } catch (err) {
     if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
@@ -68,6 +70,25 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+// PATCH /api/decks/:id  { title?, description?, subject? }
+router.patch('/:id', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id)) return res.status(404).json({ error: 'Deck not found' });
+    const update = buildDeckUpdate(req.body);
+    const deck = await Deck.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id },
+      { $set: update },
+      { new: true, runValidators: true }
+    );
+    if (!deck) return res.status(404).json({ error: 'Deck not found' });
+    return res.json({ deck });
+  } catch (err) {
+    if (err instanceof InputError) return res.status(err.status).json({ error: err.message });
+    if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
+    return next(err);
+  }
+});
+
 // DELETE /api/decks/:id  (also deletes its notes)
 router.delete('/:id', async (req, res, next) => {
   try {
@@ -92,6 +113,27 @@ router.post('/:id/notes', optionalFile, async (req, res, next) => {
     const fields = req.file ? notePayloadFromUpload(req.file) : notePayloadFromPaste(req.body);
     const note = await Note.create({ ...fields, deck: req.params.id, owner: req.user._id });
     return res.status(201).json({ note });
+  } catch (err) {
+    if (err instanceof InputError) return res.status(err.status).json({ error: err.message });
+    if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
+    return next(err);
+  }
+});
+
+// PATCH /api/decks/:id/notes/:noteId  { title?, content? }
+router.patch('/:id/notes/:noteId', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.id) || !isObjectId(req.params.noteId)) {
+      return res.status(404).json({ error: 'Note not found' });
+    }
+    const update = buildNoteUpdate(req.body);
+    const note = await Note.findOneAndUpdate(
+      { _id: req.params.noteId, deck: req.params.id, owner: req.user._id },
+      { $set: update },
+      { new: true, runValidators: true }
+    );
+    if (!note) return res.status(404).json({ error: 'Note not found' });
+    return res.json({ note });
   } catch (err) {
     if (err instanceof InputError) return res.status(err.status).json({ error: err.message });
     if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });

@@ -23,7 +23,7 @@ function cleanTitle(title) {
   return typeof title === 'string' ? title.trim().slice(0, MAX_TITLE_CHARS) : '';
 }
 
-function checkContent(content) {
+export function validateNoteContent(content) {
   if (!content) throw new InputError('Note content cannot be empty');
   if (content.length > MAX_NOTE_CHARS) {
     throw new InputError(`Note content must be ${MAX_NOTE_CHARS} characters or fewer`);
@@ -33,7 +33,7 @@ function checkContent(content) {
 
 /** Validates pasted text from a JSON body: { title?, content }. */
 export function notePayloadFromPaste(body = {}) {
-  const content = checkContent(normalizeNoteText(typeof body.content === 'string' ? body.content : ''));
+  const content = validateNoteContent(normalizeNoteText(typeof body.content === 'string' ? body.content : ''));
   const title = cleanTitle(body.title) || 'Pasted note';
   return { title, content, source: 'paste', fileName: null };
 }
@@ -60,7 +60,7 @@ export function notePayloadFromUpload(file) {
     throw new InputError('File is not valid UTF-8 text', 415);
   }
 
-  const content = checkContent(normalizeNoteText(text));
+  const content = validateNoteContent(normalizeNoteText(text));
   const baseName = fileName.slice(0, fileName.length - extension.length);
   const title = cleanTitle(baseName) || 'Uploaded note';
   return { title, content, source: 'upload', fileName };
