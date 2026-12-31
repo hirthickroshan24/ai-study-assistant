@@ -4,6 +4,9 @@ import authRoutes from './routes/auth.js';
 import deckRoutes from './routes/decks.js';
 import aiRoutes from './routes/ai.js';
 import quizRoutes from './routes/quizzes.js';
+import flashcardRoutes from './routes/flashcards.js';
+import statsRoutes from './routes/stats.js';
+import activityRoutes from './routes/activity.js';
 
 /**
  * Builds the Express app. Kept separate from listen() so tests can import it.
@@ -19,6 +22,9 @@ export function createApp() {
   app.use('/api/decks', deckRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/quizzes', quizRoutes);
+  app.use('/api/flashcards', flashcardRoutes);
+  app.use('/api/stats', statsRoutes);
+  app.use('/api/activity', activityRoutes);
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 

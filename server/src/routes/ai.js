@@ -5,6 +5,7 @@ import { Flashcard } from '../models/Flashcard.js';
 import { Quiz } from '../models/Quiz.js';
 import { requireAuth } from '../middleware/auth.js';
 import { InputError } from '../lib/noteText.js';
+import { recordActivity } from '../lib/activity.js';
 import { GeminiServiceError } from '../services/gemini.js';
 import {
   assertNonEmptyNoteText,
@@ -38,6 +39,21 @@ async function loadOwnedNote(noteId, userId) {
   return note;
 }
 
+const PROGRESS_FIELDS = ['bookmarked', 'ease', 'intervalDays', 'repetitions', 'lapses', 'dueAt', 'lastReviewedAt'];
+const questionKey = (text) => String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Keeps bookmarks and review schedule for regenerated cards whose question is unchanged. */
+function carryOverProgress(newCards, oldCards) {
+  const byQuestion = new Map(oldCards.map((card) => [questionKey(card.question), card]));
+  for (const card of newCards) {
+    const old = byQuestion.get(questionKey(card.question));
+    if (!old) continue;
+    for (const field of PROGRESS_FIELDS) {
+      if (old[field] !== undefined) card[field] = old[field];
+    }
+  }
+}
+
 // POST /api/ai/notes/:noteId/summary
 router.post('/notes/:noteId/summary', async (req, res, next) => {
   try {
@@ -49,6 +65,7 @@ router.post('/notes/:noteId/summary', async (req, res, next) => {
 
     note.aiSummary = summary;
     await note.save();
+    await recordActivity({ owner: req.user._id, type: 'summary_generated', deck: note.deck, title: note.title });
 
     return res.json({ summary: note.aiSummary, note });
   } catch (err) {
@@ -75,15 +92,25 @@ router.post('/notes/:noteId/flashcards', async (req, res, next) => {
     }));
 
     // Safe swap: insert new cards only after generation & validation succeeded.
-    const previousIds = (
-      await Flashcard.find({ note: note._id, owner: req.user._id }).select('_id')
-    ).map((doc) => doc._id);
+    const previous = await Flashcard.find({ note: note._id, owner: req.user._id }).select(
+      '_id question bookmarked ease intervalDays repetitions lapses dueAt lastReviewedAt'
+    );
+    const previousIds = previous.map((doc) => doc._id);
+    carryOverProgress(docsToInsert, previous);
 
     const inserted = await Flashcard.insertMany(docsToInsert);
 
     if (previousIds.length > 0) {
       await Flashcard.deleteMany({ _id: { $in: previousIds }, owner: req.user._id });
     }
+
+    await recordActivity({
+      owner: req.user._id,
+      type: 'flashcards_generated',
+      deck: note.deck,
+      title: note.title,
+      count: inserted.length,
+    });
 
     return res.status(201).json({ flashcards: inserted });
   } catch (err) {

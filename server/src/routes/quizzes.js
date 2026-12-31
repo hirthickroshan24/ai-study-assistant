@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Quiz } from '../models/Quiz.js';
 import { requireAuth } from '../middleware/auth.js';
 import { InputError } from '../lib/noteText.js';
+import { recordActivity } from '../lib/activity.js';
 import { scoreQuizAttempt } from '../services/aiService.js';
 
 const router = Router();
@@ -37,6 +38,19 @@ router.get('/history', async (req, res, next) => {
   }
 });
 
+// GET /api/quizzes/:quizId
+// Review a past attempt. Only submitted quizzes are returned, so answers stay hidden before that.
+router.get('/:quizId', async (req, res, next) => {
+  try {
+    if (!isObjectId(req.params.quizId)) return res.status(404).json({ error: 'Quiz not found' });
+    const quiz = await Quiz.findOne({ _id: req.params.quizId, owner: req.user._id });
+    if (!quiz || !quiz.submittedAt) return res.status(404).json({ error: 'Quiz not found' });
+    return res.json({ result: quiz.toResultJSON() });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // POST /api/quizzes/:quizId/submit  { answers: [0..3 | null] }
 router.post('/:quizId/submit', async (req, res, next) => {
   try {
@@ -57,6 +71,15 @@ router.post('/:quizId/submit', async (req, res, next) => {
     quiz.score = score;
     quiz.submittedAt = new Date();
     await quiz.save();
+    await recordActivity({
+      owner: req.user._id,
+      type: 'quiz_submitted',
+      deck: quiz.deck,
+      quiz: quiz._id,
+      title: quiz.title,
+      score,
+      total: quiz.totalQuestions,
+    });
 
     return res.json({ result: quiz.toResultJSON() });
   } catch (err) {

@@ -7,6 +7,7 @@ import { Flashcard } from '../models/Flashcard.js';
 import { Quiz } from '../models/Quiz.js';
 import { requireAuth } from '../middleware/auth.js';
 import { buildDeckUpdate, buildNoteUpdate } from '../lib/updates.js';
+import { recordActivity } from '../lib/activity.js';
 import {
   InputError,
   MAX_PDF_UPLOAD_BYTES,
@@ -126,6 +127,7 @@ router.post('/:id/notes', optionalFile, async (req, res, next) => {
       fields = notePayloadFromPaste(req.body);
     }
     const note = await Note.create({ ...fields, deck: req.params.id, owner: req.user._id });
+    await recordActivity({ owner: req.user._id, type: 'note_created', deck: note.deck, title: note.title });
     return res.status(201).json({ note });
   } catch (err) {
     if (err instanceof InputError) return res.status(err.status).json({ error: err.message });

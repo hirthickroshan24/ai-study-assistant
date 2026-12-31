@@ -14,6 +14,10 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     streak: { type: Number, default: 0 },
     lastStudiedAt: { type: Date, default: null },
+    dailyGoal: {
+      flashcards: { type: Number, default: 20, min: 0, max: 500 },
+      quizzes: { type: Number, default: 1, min: 0, max: 50 },
+    },
   },
   { timestamps: true }
 );
