@@ -23,6 +23,8 @@ export async function apiRequest(path, options = {}) {
   const isFormData = body instanceof FormData;
 
   const finalHeaders = {
+    // Lets the server work out "today" for streaks and daily goals.
+    'X-Timezone': Intl.DateTimeFormat().resolvedOptions().timeZone,
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(!isFormData && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...headers,

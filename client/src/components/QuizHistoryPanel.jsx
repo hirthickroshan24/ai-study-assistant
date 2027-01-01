@@ -1,85 +1,38 @@
-import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { apiRequest } from '../lib/api.js';
+import { useApi } from '../hooks/useApi.js';
+import { formatDateTime } from '../lib/format.js';
+import { Alert, Badge, EmptyState, Loading, SectionTitle, Card, scoreTone } from './ui.jsx';
 
 export default function QuizHistoryPanel() {
-  const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const loadHistory = useCallback(async () => {
-    setError('');
-    try {
-      const data = await apiRequest('/api/quizzes/history');
-      setHistory(data.history || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
+  const { data, loading, error, reload } = useApi('/api/quizzes/history');
+  const history = data?.history ?? [];
 
   return (
-    <section className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">Quiz History</h2>
-          <p className="text-xs text-slate-500">Your recent submitted quiz attempts.</p>
-        </div>
-      </div>
-
-      {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <p className="text-sm text-slate-500">Loading quiz history...</p>
+    <Card>
+      <SectionTitle title="Quiz history" hint="Your 50 most recent submitted attempts." />
+      <Alert className="mb-3" onRetry={reload}>{error}</Alert>
+      {!data ? (
+        loading && <Loading label="Loading quiz history..." />
       ) : history.length === 0 ? (
-        <p className="text-sm text-slate-500">
-          No submitted quizzes yet. Open a deck, pick a note, and start your first quiz.
-        </p>
+        <EmptyState icon="quiz" title="No submitted quizzes yet">Open a deck, pick a note and start your first quiz.</EmptyState>
       ) : (
-        <div className="divide-y divide-slate-100">
+        <ul className="divide-y divide-slate-100">
           {history.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
-            >
-              <div>
-                <Link
-                  to={`/decks/${item.deckId}`}
-                  className="font-medium text-slate-900 hover:text-indigo-600"
-                >
-                  {item.title}
-                </Link>
-                <p className="text-xs text-slate-400">
-                  {new Date(item.submittedAt).toLocaleString()}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="font-semibold text-slate-800">
+            <li key={item.id}>
+              <Link to={`/quizzes/${item.id}`} className="-mx-2 flex flex-wrap items-center justify-between gap-3 rounded-xl px-2 py-3 transition hover:bg-slate-50">
+                <span className="min-w-0">
+                  <span className="block break-words text-sm font-semibold text-slate-900">{item.title}</span>
+                  <span className="block text-xs text-slate-400">{formatDateTime(item.submittedAt)}</span>
+                </span>
+                <span className="flex items-center gap-3 text-sm font-semibold text-slate-800">
                   {item.score} / {item.totalQuestions}
+                  <Badge tone={scoreTone(item.percentage)}>{item.percentage}%</Badge>
                 </span>
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                    item.percentage >= 70
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-amber-50 text-amber-700'
-                  }`}
-                >
-                  {item.percentage}%
-                </span>
-              </div>
-            </div>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </section>
+    </Card>
   );
 }

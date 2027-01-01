@@ -20,6 +20,10 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 
 ## Main Features
 
+- **Dashboard & Progress:** Real statistics from saved data: streaks, daily goals, cards due, quiz average, 14-day activity and card mastery.
+- **Spaced Repetition:** Rate cards Again / Hard / Good / Easy; an SM-2 style scheduler sets the next review date.
+- **Bookmarks, Search & History:** Bookmark flashcards, search and filter decks, and browse past quiz results and study activity.
+- **Responsive UI:** Sidebar layout on desktop, slide-out menu on tablet and mobile.
 - **Authentication & Sessions:** Registration, bcrypt password hashing, JWT Bearer auth, protected routes, and session restore on refresh.
 - **Study Decks:** Create, list, inline edit, and delete decks (with inline Cancel / Confirm Delete confirmation).
 - **Study Notes & Uploads:** Paste text or upload UTF-8 `.txt`/`.md` (up to `1 MB`) and text-based `.pdf` files (up to `10 MB`). Inline edit and delete.
@@ -273,3 +277,24 @@ Latest verified results:
 - Exporting summaries and flashcards to Markdown or Anki format.
 - Retry with exponential backoff for transient Gemini `503` high-demand spikes.
 - Rate limiting on `/api/auth/*` and `/api/ai/*` endpoints.
+
+---
+
+## Study Tracking
+
+- **Streak:** consecutive days (in your browser's time zone, sent as `X-Timezone`) with at least one of: adding a note, generating a summary or flashcards, reviewing a card, or submitting a quiz. Activity is recorded from this version onward.
+- **Daily goal:** number of card reviews and quizzes per day.
+- **Regenerating flashcards** keeps bookmarks and review progress only for questions whose text is unchanged.
+
+### Study API (all require a Bearer token)
+
+| Method & path | Purpose |
+| --- | --- |
+| `GET /api/stats` | Dashboard and progress numbers |
+| `PUT /api/stats/goal` | Set the daily goal |
+| `GET /api/activity?type=&before=` | Paginated study activity |
+| `GET /api/flashcards/due?deckId=` | Cards due for review, then new cards |
+| `GET /api/flashcards/bookmarked?deckId=` | Bookmarked cards |
+| `PATCH /api/flashcards/:id` | Bookmark or unbookmark |
+| `POST /api/flashcards/:id/review` | Rate a card and reschedule it |
+| `GET /api/quizzes/:quizId` | Results of a submitted quiz |

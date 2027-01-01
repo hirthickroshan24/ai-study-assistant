@@ -1,20 +1,36 @@
 import { useState } from 'react';
 import { apiRequest } from '../lib/api.js';
+import { formatDateTime } from '../lib/format.js';
+import { Alert, Button, EmptyState, Loading, SectionTitle } from './ui.jsx';
+
+function ListBlock({ title, items }) {
+  if (!items?.length) return null;
+  return (
+    <div className="rounded-2xl border border-slate-200 p-4 sm:p-5">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-600">{title}</h4>
+      <ul className="mt-3 space-y-2 text-sm leading-relaxed text-slate-700">
+        {items.map((item, idx) => (
+          <li key={idx} className="flex gap-2.5">
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-400" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export default function SummaryPanel({ note, onSummaryUpdated }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const summary = note?.aiSummary || null;
+  const summary = note.aiSummary || null;
 
   async function handleGenerate() {
-    if (loading || !note) return;
+    if (loading) return;
     setError('');
     setLoading(true);
     try {
-      const data = await apiRequest(`/api/ai/notes/${note.id}/summary`, {
-        method: 'POST',
-      });
+      const data = await apiRequest(`/api/ai/notes/${note.id}/summary`, { method: 'POST' });
       onSummaryUpdated?.(data.note, data.summary);
     } catch (err) {
       setError(err.message);
@@ -24,117 +40,48 @@ export default function SummaryPanel({ note, onSummaryUpdated }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-slate-900">AI Summary</h3>
-          <p className="text-xs text-slate-500">
-            Structured study guide generated from &ldquo;{note.title}&rdquo;.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <SectionTitle
+        title="AI summary"
+        hint={`A study guide generated from "${note.title}".`}
+        action={summary && <Button variant="secondary" size="sm" icon="sparkle" loading={loading} onClick={handleGenerate}>Regenerate summary</Button>}
+      />
+      <Alert>{error}</Alert>
 
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={loading}
-          className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
-        >
-          {loading
-            ? 'Generating...'
-            : summary
-              ? 'Regenerate summary'
-              : 'Generate AI Summary'}
-        </button>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      {loading && !summary && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-          Analyzing your note with Gemini AI...
-        </div>
-      )}
-
-      {!loading && !summary && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-          <p className="text-sm text-slate-600">No summary generated for this note yet.</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Click &ldquo;Generate AI Summary&rdquo; to extract key concepts, definitions, and facts.
-          </p>
-        </div>
-      )}
+      {!summary &&
+        (loading ? (
+          <Loading label="Analyzing your note with Gemini AI..." />
+        ) : (
+          <EmptyState icon="sparkle" title="No summary yet" action={<Button icon="sparkle" onClick={handleGenerate}>Generate AI summary</Button>}>
+            Extract the key concepts, definitions and facts from this note.
+          </EmptyState>
+        ))}
 
       {summary && (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
-          <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">Overview</h4>
-            <p className="mt-1 text-sm leading-relaxed text-slate-800">{summary.overview}</p>
+        <div className="animate-rise space-y-4">
+          <div className="rounded-2xl bg-indigo-50/70 p-4 sm:p-5">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Overview</h4>
+            <p className="mt-2 text-sm leading-relaxed text-slate-800">{summary.overview}</p>
           </div>
-
-          {summary.mainConcepts?.length > 0 && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                Main Concepts
-              </h4>
-              <ul className="mt-1.5 list-inside list-disc space-y-1 text-sm text-slate-700">
-                {summary.mainConcepts.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {summary.importantPoints?.length > 0 && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                Important Points
-              </h4>
-              <ul className="mt-1.5 list-inside list-disc space-y-1 text-sm text-slate-700">
-                {summary.importantPoints.map((item, idx) => (
-                  <li key={idx}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
+          <div className="grid gap-4 md:grid-cols-2">
+            <ListBlock title="Main concepts" items={summary.mainConcepts} />
+            <ListBlock title="Important points" items={summary.importantPoints} />
+          </div>
           {summary.keyDefinitions?.length > 0 && (
             <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                Key Definitions
-              </h4>
-              <dl className="mt-1.5 space-y-2">
+              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-600">Key definitions</h4>
+              <dl className="grid gap-3 sm:grid-cols-2">
                 {summary.keyDefinitions.map((def, idx) => (
-                  <div key={idx} className="rounded-lg bg-white px-3 py-2 ring-1 ring-slate-200">
+                  <div key={idx} className="rounded-xl border border-slate-200 p-3.5">
                     <dt className="text-sm font-semibold text-slate-900">{def.term}</dt>
-                    <dd className="mt-0.5 text-sm text-slate-600">{def.definition}</dd>
+                    <dd className="mt-1 text-sm text-slate-600">{def.definition}</dd>
                   </div>
                 ))}
               </dl>
             </div>
           )}
-
-          {summary.importantFacts?.length > 0 && (
-            <div>
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-                Important Facts to Remember
-              </h4>
-              <ul className="mt-1.5 list-inside list-disc space-y-1 text-sm text-slate-700">
-                {summary.importantFacts.map((fact, idx) => (
-                  <li key={idx}>{fact}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {summary.generatedAt && (
-            <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-400">
-              Last generated {new Date(summary.generatedAt).toLocaleString()}
-            </p>
-          )}
+          <ListBlock title="Important facts to remember" items={summary.importantFacts} />
+          {summary.generatedAt && <p className="text-xs text-slate-400">Last generated {formatDateTime(summary.generatedAt)}</p>}
         </div>
       )}
     </div>

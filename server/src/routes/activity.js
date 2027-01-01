@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ACTIVITY_TYPES, StudyActivity } from '../models/StudyActivity.js';
+import { Quiz } from '../models/Quiz.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
@@ -23,8 +24,17 @@ router.get('/', async (req, res, next) => {
     }
     const found = await StudyActivity.find(filter).sort({ occurredAt: -1 }).limit(PAGE_SIZE + 1);
     const page = found.slice(0, PAGE_SIZE);
+    // A quiz is removed with its deck or note. History stays, but must not link to it.
+    const quizIds = page.filter((item) => item.quiz).map((item) => item.quiz);
+    const existing = quizIds.length
+      ? await Quiz.find({ _id: { $in: quizIds }, owner: req.user._id }).select('_id')
+      : [];
+    const alive = new Set(existing.map((q) => q._id.toString()));
     return res.json({
-      activity: page,
+      activity: page.map((item) => {
+        const json = item.toJSON();
+        return { ...json, quizId: alive.has(json.quizId) ? json.quizId : null };
+      }),
       nextBefore: found.length > PAGE_SIZE ? page[page.length - 1].occurredAt : null,
     });
   } catch (err) {

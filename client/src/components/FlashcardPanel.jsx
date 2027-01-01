@@ -1,45 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useApi } from '../hooks/useApi.js';
 import { apiRequest } from '../lib/api.js';
+import BookmarkButton from './BookmarkButton.jsx';
+import FlipCard from './FlipCard.jsx';
+import { Alert, Button, EmptyState, Loading, SectionTitle } from './ui.jsx';
 
 export default function FlashcardPanel({ note }) {
-  const [cards, setCards] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error: loadError, reload, setData } = useApi(`/api/ai/notes/${note.id}/flashcards`);
   const [generating, setGenerating] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  const [onlyBookmarked, setOnlyBookmarked] = useState(false);
 
-  const loadFlashcards = useCallback(async () => {
-    if (!note) return;
-    setLoading(true);
-    setError('');
-    try {
-      const data = await apiRequest(`/api/ai/notes/${note.id}/flashcards`);
-      setCards(data.flashcards || []);
-      setCurrentIndex(0);
-      setRevealed(false);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [note]);
+  const all = data?.flashcards ?? [];
+  const cards = onlyBookmarked ? all.filter((c) => c.bookmarked) : all;
+  const position = Math.min(index, Math.max(0, cards.length - 1));
+  const card = cards[position];
+  const hasProgress = all.some((c) => c.bookmarked || c.lastReviewedAt);
 
-  useEffect(() => {
-    loadFlashcards();
-  }, [loadFlashcards]);
-
-  async function handleGenerate() {
-    if (generating || !note) return;
+  async function generate() {
+    setConfirming(false);
     setGenerating(true);
     setError('');
     try {
-      const data = await apiRequest(`/api/ai/notes/${note.id}/flashcards`, {
-        method: 'POST',
-      });
-      setCards(data.flashcards || []);
-      setCurrentIndex(0);
+      const result = await apiRequest(`/api/ai/notes/${note.id}/flashcards`, { method: 'POST' });
+      setData({ flashcards: result.flashcards });
+      setIndex(0);
       setRevealed(false);
+      setOnlyBookmarked(false);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -47,104 +37,87 @@ export default function FlashcardPanel({ note }) {
     }
   }
 
-  function goPrev() {
-    setCurrentIndex((i) => Math.max(0, i - 1));
+  function move(step) {
+    setIndex(position + step);
     setRevealed(false);
   }
-
-  function goNext() {
-    setCurrentIndex((i) => Math.min(cards.length - 1, i + 1));
-    setRevealed(false);
-  }
-
-  const currentCard = cards[currentIndex];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-slate-900">Flashcards</h3>
-          <p className="text-xs text-slate-500">
-            Click or tap a card to reveal the answer.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleGenerate}
-          disabled={generating}
-          className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
-        >
-          {generating
-            ? 'Generating...'
-            : cards.length > 0
-              ? 'Regenerate flashcards'
-              : 'Generate Flashcards'}
-        </button>
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {error}
+    <div className="space-y-4">
+      <SectionTitle
+        title="Flashcards"
+        hint="Browse the cards here. Use Review to rate them and schedule the next repeat."
+        action={
+          all.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" icon="review" to={`/review?deck=${note.deckId}`}>Review deck</Button>
+              <Button variant="secondary" size="sm" icon="sparkle" loading={generating} onClick={() => (hasProgress ? setConfirming(true) : generate())}>
+                Regenerate
+              </Button>
+            </div>
+          )
+        }
+      />
+      {confirming && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>New cards replace these. Bookmarks and review progress are kept only for questions that stay the same.</span>
+          <span className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button size="sm" onClick={generate}>Regenerate anyway</Button>
+          </span>
         </div>
       )}
+      <Alert onRetry={loadError ? reload : undefined}>{error || loadError}</Alert>
 
-      {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-          Loading saved flashcards...
-        </div>
-      ) : generating && cards.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-          Generating flashcards with Gemini AI...
-        </div>
-      ) : cards.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-          <p className="text-sm text-slate-600">No flashcards for this note yet.</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Click &ldquo;Generate Flashcards&rdquo; to create 10–15 study cards.
-          </p>
-        </div>
+      {loading && !data ? (
+        <Loading label="Loading saved flashcards..." rows={2} />
+      ) : all.length === 0 ? (
+        generating ? (
+          <Loading label="Generating flashcards with Gemini AI..." rows={2} />
+        ) : (
+          !loadError && (
+            <EmptyState icon="decks" title="No flashcards for this note yet" action={<Button icon="sparkle" onClick={generate}>Generate flashcards</Button>}>
+              Create 10–15 study cards from this note.
+            </EmptyState>
+          )
+        )
       ) : (
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => setRevealed((r) => !r)}
-            className="w-full rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm transition hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-          >
-            <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-              {revealed ? 'Answer' : 'Question'}
-            </span>
-            <p className="mt-4 text-lg font-medium leading-relaxed text-slate-900">
-              {revealed ? currentCard.answer : currentCard.question}
-            </p>
-            <p className="mt-5 text-xs text-slate-400">
-              {revealed ? 'Click to show question' : 'Click to reveal answer'}
-            </p>
-          </button>
-
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={goPrev}
-              disabled={currentIndex === 0}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-            >
-              ← Previous
-            </button>
-
-            <span className="text-sm font-medium text-slate-600">
-              Card {currentIndex + 1} of {cards.length}
-            </span>
-
-            <button
-              type="button"
-              onClick={goNext}
-              disabled={currentIndex >= cards.length - 1}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"
-            >
-              Next →
-            </button>
-          </div>
+          <label className="flex w-fit items-center gap-2 text-sm text-slate-600">
+            <input
+              type="checkbox"
+              checked={onlyBookmarked}
+              onChange={(e) => {
+                setOnlyBookmarked(e.target.checked);
+                setIndex(0);
+                setRevealed(false);
+              }}
+              className="h-4 w-4 accent-indigo-600"
+            />
+            Bookmarked only
+          </label>
+          {!card ? (
+            <EmptyState icon="bookmark" title="No bookmarked cards">Turn off the filter and bookmark the cards you want to keep close.</EmptyState>
+          ) : (
+            <>
+              <div className="relative">
+                <FlipCard card={card} revealed={revealed} onFlip={() => setRevealed((r) => !r)} />
+                <div className="absolute right-3 top-3">
+                  <BookmarkButton
+                    key={card.id}
+                    card={card}
+                    onError={setError}
+                    onChange={(updated) => setData((d) => ({ flashcards: d.flashcards.map((c) => (c.id === updated.id ? updated : c)) }))}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Button variant="secondary" size="sm" icon="arrowLeft" disabled={position === 0} onClick={() => move(-1)}>Previous</Button>
+                <span className="text-sm font-medium text-slate-600">Card {position + 1} of {cards.length}</span>
+                <Button variant="secondary" size="sm" disabled={position >= cards.length - 1} onClick={() => move(1)}>Next</Button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

@@ -23,6 +23,7 @@ let headers;
 const originals = [
   [User, 'findById'], [User, 'updateOne'], [Deck, 'findOne'], [Flashcard, 'findOne'],
   [Flashcard, 'findOneAndUpdate'], [Quiz, 'findOne'], [StudyActivity, 'updateOne'],
+  [Quiz, 'find'], [StudyActivity, 'find'],
 ].map(([model, name]) => [model, name, model[name]]);
 
 before(async () => {
@@ -162,4 +163,15 @@ test('an unsubmitted quiz cannot be read back, so answers stay hidden', async ()
   login();
   Quiz.findOne = async () => ({ submittedAt: null, toResultJSON: () => { throw new Error('leak'); } });
   assert.equal((await send('GET', `/api/quizzes/${id}`)).status, 404);
+});
+
+test('activity history drops links to quizzes that were deleted', async () => {
+  login();
+  const kept = new mongoose.Types.ObjectId();
+  const gone = new mongoose.Types.ObjectId();
+  const entry = (quiz) => new StudyActivity({ owner: userId, type: 'quiz_submitted', quiz });
+  StudyActivity.find = () => ({ sort: () => ({ limit: async () => [entry(kept), entry(gone)] }) });
+  Quiz.find = () => ({ select: async () => [{ _id: kept }] });
+  const { activity } = await (await send('GET', '/api/activity')).json();
+  assert.deepEqual(activity.map((a) => a.quizId), [String(kept), null]);
 });
