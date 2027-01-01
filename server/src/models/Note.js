@@ -12,6 +12,7 @@ const definitionSchema = new mongoose.Schema(
 const aiSummarySchema = new mongoose.Schema(
   {
     overview: { type: String, required: true, trim: true, maxlength: 2000 },
+    importantTopics: { type: [String], default: [] },
     mainConcepts: { type: [String], default: [] },
     importantPoints: { type: [String], default: [] },
     keyDefinitions: { type: [definitionSchema], default: [] },

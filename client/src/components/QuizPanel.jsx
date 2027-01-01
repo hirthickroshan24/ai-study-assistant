@@ -60,7 +60,7 @@ export default function QuizPanel({ note, onQuizSubmitted }) {
     <div className="space-y-4">
       <SectionTitle
         title="Multiple-choice quiz"
-        hint="Answers and explanations stay on the server until you submit."
+        hint={`Answers and explanations stay on the server until you submit.${note.content.length > 30000 ? ' Long note: questions cover the first 30,000 characters.' : ''}`}
       />
       <Alert>{error}</Alert>
 

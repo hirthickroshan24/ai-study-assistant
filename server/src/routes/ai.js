@@ -11,8 +11,9 @@ import {
   assertNonEmptyNoteText,
   generateNoteFlashcards,
   generateNoteQuiz,
-  generateNoteSummary,
 } from '../services/aiService.js';
+import { generateQuickSummary } from '../services/studyService.js';
+import { materialRoutes } from './materials.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -61,7 +62,7 @@ router.post('/notes/:noteId/summary', async (req, res, next) => {
     if (!note) return res.status(404).json({ error: 'Note not found' });
 
     assertNonEmptyNoteText(note.content);
-    const summary = await generateNoteSummary(note.content);
+    const summary = await generateQuickSummary(note.content);
 
     note.aiSummary = summary;
     await note.save();
@@ -157,5 +158,7 @@ router.post('/notes/:noteId/quizzes', async (req, res, next) => {
     return handleKnownError(err, res, next);
   }
 });
+
+materialRoutes(router, loadOwnedNote, handleKnownError);
 
 export default router;

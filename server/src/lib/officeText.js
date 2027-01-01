@@ -110,7 +110,9 @@ function extractParagraphs(root, namespaces) {
         const slot = paragraphs.push('') - 1;
         const text = [];
         childElements(node).forEach((child) => walk(child, text));
-        paragraphs[slot] = text.join('').trim();
+        // Leading spaces are kept: they are the indentation of code.
+        const line = text.join('').trimEnd();
+        paragraphs[slot] = line.trim() ? line : '';
         return;
       }
 

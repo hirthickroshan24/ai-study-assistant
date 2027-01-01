@@ -12,7 +12,7 @@ Students often accumulate long, unstructured lecture notes across multiple cours
 
 AI Study Assistant organizes study material into user-owned **Decks** and **Notes**, then uses **Google Gemini** on the backend to generate:
 
-1. **Structured Summaries** — Overview, main concepts, important points, key definitions, and important facts.
+1. **Study Notes in three modes** — a Quick Overview, a Detailed Explanation of the whole document (with code explained line by line), and Exam Preparation.
 2. **Flashcards** — 10–15 deduplicated question/answer cards per note with click-to-reveal study mode.
 3. **Multiple-Choice Quizzes** — Server-scored quizzes where correct answers and explanations stay hidden until submission, plus persistent quiz history.
 
@@ -27,7 +27,7 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 - **Authentication & Sessions:** Registration, bcrypt password hashing, JWT Bearer auth, protected routes, and session restore on refresh.
 - **Study Decks:** Create, list, inline edit, and delete decks (with inline Cancel / Confirm Delete confirmation).
 - **Study Notes & Uploads:** Paste text or upload UTF-8 `.txt`/`.md` (up to `1 MB`) and text-based `.pdf`, `.docx` and `.pptx` files (up to `10 MB`). Inline edit and delete.
-- **AI Note Summaries:** Generate and regenerate structured summaries saved on the `Note` document.
+- **AI Study Notes:** Three modes, each saved and regenerated separately. Long notes are processed in parts of about 8,000 characters, with progress saved so an interrupted job can resume.
 - **AI Flashcards:** Generate, view one card at a time, reveal answers, navigate Previous/Next, and safely regenerate (old cards are preserved if generation fails).
 - **AI Quizzes & History:** Generate MCQs, track unanswered questions, submit for server-side scoring, review explanations after submission, and view past attempts on the dashboard.
 - **Cascade Cleanup:** Deleting a deck or note removes its associated flashcards and quizzes strictly for the owning user.
@@ -300,3 +300,11 @@ Latest verified results:
 | `PATCH /api/flashcards/:id` | Bookmark or unbookmark |
 | `POST /api/flashcards/:id/review` | Rate a card and reschedule it |
 | `GET /api/quizzes/:quizId` | Results of a submitted quiz |
+
+## Study Notes Generation
+
+- The note is split at slide, page and heading boundaries into ordered parts. Every line goes into exactly one part.
+- `POST /api/ai/notes/:noteId/materials/:mode` (`quick`, `detailed`, `exam`) generates **one part per request**; the app repeats it until `done`. Send `{ "restart": true }` to discard unfinished work.
+- `GET /api/ai/notes/:noteId/materials` returns all three modes and any unfinished progress.
+- A 100,000-character note needs about 13 requests per mode (more if parts are retried), which counts against your Gemini free-tier quota.
+- Flashcards and quizzes still use the first 30,000 characters. Text inside images is not read.

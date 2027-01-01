@@ -172,6 +172,8 @@ export async function generateText({
   timeoutMs,
   client,
   env = process.env,
+  maxOutputTokens,
+  failOnTruncation = false,
 } = {}) {
   if (typeof prompt !== 'string' || !prompt.trim()) {
     throw new GeminiServiceError('Prompt cannot be empty.', {
@@ -188,6 +190,7 @@ export async function generateText({
   const requestConfig = { temperature };
   if (systemInstruction) requestConfig.systemInstruction = systemInstruction;
   if (responseMimeType) requestConfig.responseMimeType = responseMimeType;
+  if (maxOutputTokens) requestConfig.maxOutputTokens = maxOutputTokens;
 
   try {
     const response = await withTimeout(
@@ -198,6 +201,14 @@ export async function generateText({
       }),
       resolvedTimeout
     );
+
+    // A cut-off answer must not be saved as if it were complete.
+    if (failOnTruncation && response?.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+      throw new GeminiServiceError('AI response was cut off. Please try again.', {
+        status: 502,
+        code: 'GEMINI_TRUNCATED',
+      });
+    }
 
     const text = typeof response?.text === 'string' ? response.text : '';
     if (!text.trim()) {

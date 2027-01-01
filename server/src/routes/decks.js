@@ -5,6 +5,7 @@ import { Deck } from '../models/Deck.js';
 import { Note } from '../models/Note.js';
 import { Flashcard } from '../models/Flashcard.js';
 import { Quiz } from '../models/Quiz.js';
+import { StudyMaterial } from '../models/StudyMaterial.js';
 import { requireAuth } from '../middleware/auth.js';
 import { buildDeckUpdate, buildNoteUpdate } from '../lib/updates.js';
 import { recordActivity } from '../lib/activity.js';
@@ -116,6 +117,7 @@ router.delete('/:id', async (req, res, next) => {
     await Note.deleteMany({ deck: req.params.id, owner: req.user._id });
     await Flashcard.deleteMany({ deck: req.params.id, owner: req.user._id });
     await Quiz.deleteMany({ deck: req.params.id, owner: req.user._id });
+    await StudyMaterial.deleteMany({ deck: req.params.id, owner: req.user._id });
     return res.status(204).end();
   } catch (err) {
     return next(err);
@@ -182,6 +184,7 @@ router.delete('/:id/notes/:noteId', async (req, res, next) => {
     if (result.deletedCount === 0) return res.status(404).json({ error: 'Note not found' });
     await Flashcard.deleteMany({ note: req.params.noteId, owner: req.user._id });
     await Quiz.deleteMany({ note: req.params.noteId, owner: req.user._id });
+    await StudyMaterial.deleteMany({ note: req.params.noteId, owner: req.user._id });
     return res.status(204).end();
   } catch (err) {
     return next(err);

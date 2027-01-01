@@ -77,9 +77,13 @@ export async function extractPdfText(buffer) {
   let pdf;
   try {
     pdf = await getDocumentProxy(new Uint8Array(buffer));
-    const result = await extractText(pdf, { mergePages: true });
-    if (Array.isArray(result?.text)) return result.text.join('\n');
-    return typeof result?.text === 'string' ? result.text : '';
+    // Page by page keeps line breaks (important for code) and page numbers.
+    const result = await extractText(pdf, { mergePages: false });
+    const pages = Array.isArray(result?.text) ? result.text : [result?.text ?? ''];
+    return pages
+      .map((text, i) => (text.trim() ? `Page ${i + 1}\n${text.trim()}` : ''))
+      .filter(Boolean)
+      .join('\n\n');
   } catch {
     throw new InputError('Could not read the PDF file. It may be corrupted or encrypted.', 400);
   } finally {

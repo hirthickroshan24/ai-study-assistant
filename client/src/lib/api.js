@@ -42,6 +42,8 @@ export async function apiRequest(path, options = {}) {
   if (!res.ok) {
     const error = new Error(data.error || `Request failed (${res.status})`);
     error.status = res.status;
+    error.retryable = Boolean(data.retryable);
+    error.retryAfter = data.retryAfter;
     throw error;
   }
   return data;

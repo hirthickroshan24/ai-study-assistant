@@ -46,7 +46,7 @@ export default function FlashcardPanel({ note }) {
     <div className="space-y-4">
       <SectionTitle
         title="Flashcards"
-        hint="Browse the cards here. Use Review to rate them and schedule the next repeat."
+        hint={`Browse the cards here. Use Review to rate them and schedule the next repeat.${note.content.length > 30000 ? ' Long note: cards are made from the first 30,000 characters.' : ''}`}
         action={
           all.length > 0 && (
             <div className="flex flex-wrap gap-2">

@@ -175,35 +175,20 @@ export function validateSummaryPayload(raw) {
     (d) => d.term
   ).slice(0, 15);
 
+  // Optional so that summaries without it stay valid.
+  const importantTopics = Array.isArray(obj.importantTopics)
+    ? ensureStringArray(obj.importantTopics, 'importantTopics', { minItems: 0, maxItems: 100, maxItemLength: 200 })
+    : [];
+
   return {
     overview,
+    importantTopics,
     mainConcepts,
     importantPoints,
     keyDefinitions,
     importantFacts,
     generatedAt: new Date(),
   };
-}
-
-export async function generateNoteSummary(noteContent, options = {}) {
-  const cleanText = truncateForPrompt(noteContent);
-  return requestStructuredJson({
-    ...options,
-    systemInstruction:
-      'You are an expert study assistant. Return only valid JSON strictly matching the requested schema. Ground every fact strictly in the provided notes.',
-    prompt: `Summarize the following study note into a structured JSON object with these exact keys:
-{
-  "overview": "2-4 sentence concise overview",
-  "mainConcepts": ["concept 1", "concept 2"],
-  "importantPoints": ["key takeaway 1", "key takeaway 2"],
-  "keyDefinitions": [{ "term": "Term", "definition": "Clear definition" }],
-  "importantFacts": ["fact to remember 1", "fact to remember 2"]
-}
-
-Study Note:
-${cleanText}`,
-    validate: validateSummaryPayload,
-  });
 }
 
 export function validateFlashcardsPayload(raw) {
