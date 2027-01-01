@@ -121,7 +121,7 @@ function DeckView({ deckId }) {
         <div hidden={view !== 'notes'} className="space-y-4">
           {notes.length === 0 ? (
             <EmptyState title="No notes yet" action={<Button icon="plus" onClick={() => setView('add')}>Add note</Button>}>
-              Paste text or upload a .txt, .md or .pdf file.
+              Paste text or upload a PDF, Word, PowerPoint, .txt or .md file.
             </EmptyState>
           ) : (
             notes.map((note) => (

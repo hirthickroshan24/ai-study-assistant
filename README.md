@@ -1,6 +1,6 @@
 # AI Study Assistant
 
-A full-stack web application that helps students turn lecture notes (pasted text, `.txt`, `.md`, or text-based `.pdf` files) into structured **AI summaries**, **interactive flashcards**, and **multiple-choice quizzes** powered by **Google Gemini** and persisted in **MongoDB Atlas**.
+A full-stack web application that helps students turn lecture notes (pasted text, `.txt`, `.md`, `.docx`, `.pptx`, or text-based `.pdf` files) into structured **AI summaries**, **interactive flashcards**, and **multiple-choice quizzes** powered by **Google Gemini** and persisted in **MongoDB Atlas**.
 
 ---
 
@@ -26,7 +26,7 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 - **Responsive UI:** Sidebar layout on desktop, slide-out menu on tablet and mobile.
 - **Authentication & Sessions:** Registration, bcrypt password hashing, JWT Bearer auth, protected routes, and session restore on refresh.
 - **Study Decks:** Create, list, inline edit, and delete decks (with inline Cancel / Confirm Delete confirmation).
-- **Study Notes & Uploads:** Paste text or upload UTF-8 `.txt`/`.md` (up to `1 MB`) and text-based `.pdf` files (up to `10 MB`). Inline edit and delete.
+- **Study Notes & Uploads:** Paste text or upload UTF-8 `.txt`/`.md` (up to `1 MB`) and text-based `.pdf`, `.docx` and `.pptx` files (up to `10 MB`). Inline edit and delete.
 - **AI Note Summaries:** Generate and regenerate structured summaries saved on the `Note` document.
 - **AI Flashcards:** Generate, view one card at a time, reveal answers, navigate Previous/Next, and safely regenerate (old cards are preserved if generation fails).
 - **AI Quizzes & History:** Generate MCQs, track unanswered questions, submit for server-side scoring, review explanations after submission, and view past attempts on the dashboard.
@@ -46,6 +46,7 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 | **Auth & Security** | `bcryptjs`, `jsonwebtoken` (JWT, 7-day expiry), CORS |
 | **AI** | Google Gemini API via official `@google/genai` SDK (`gemini-3.5-flash-lite`) |
 | **PDF Extraction** | `unpdf` (native ESM, zero native/canvas dependencies) |
+| **Word & PowerPoint Extraction** | `fflate` (unzip) and `@xmldom/xmldom` (XML parsing) |
 | **Testing** | Node.js built-in test runner (`node --test`) |
 
 ---
@@ -71,6 +72,7 @@ server/
     middleware/auth.js     signToken() and requireAuth JWT middleware
     lib/
       noteText.js          Paste, .txt/.md, and .pdf validation + unpdf extraction
+      officeText.js        .docx/.pptx validation and text extraction
       updates.js           Whitelisted PATCH validators for decks and notes
     models/
       User.js              User account schema
@@ -160,7 +162,7 @@ All routes except `/api/health`, `/api/auth/register`, and `/api/auth/login` req
 | `GET` | `/api/decks/:id` | Get deck and its notes |
 | `PATCH` | `/api/decks/:id` | Update `title`, `description`, or `subject` |
 | `DELETE` | `/api/decks/:id` | Delete deck + its notes, flashcards, and quizzes |
-| `POST` | `/api/decks/:id/notes` | Add note via JSON paste OR multipart `file` (`.txt`, `.md`, `.pdf`) |
+| `POST` | `/api/decks/:id/notes` | Add note via JSON paste OR multipart `file` (`.txt`, `.md`, `.pdf`, `.docx`, `.pptx`) |
 | `PATCH` | `/api/decks/:id/notes/:noteId` | Update note `title` or `content` |
 | `DELETE` | `/api/decks/:id/notes/:noteId` | Delete note + its flashcards and quizzes |
 
@@ -182,7 +184,7 @@ All routes except `/api/health`, `/api/auth/register`, and `/api/auth/login` req
 - Login returns the same generic error for unknown email or wrong password to prevent account enumeration.
 - Every deck, note, flashcard, and quiz query is scoped to `owner: req.user._id` with `ObjectId` format checks.
 - **Quiz integrity:** `Quiz.toPublicJSON()` omits `correctIndex` and `explanation` before submission. Scoring runs exclusively on the backend, and repeated submissions are blocked with `409`.
-- **Upload safety:** `.txt`/`.md` limited to `1 MB` (NUL-byte & strict UTF-8 checks); `.pdf` limited to `10 MB` (extension, MIME type, and `%PDF-` magic header checks). Files are processed in memory and binaries are not stored in MongoDB.
+- **Upload safety:** `.txt`/`.md` limited to `1 MB` (NUL-byte & strict UTF-8 checks); `.pdf` limited to `10 MB` (extension, MIME type, and `%PDF-` magic header checks). `.docx`/`.pptx` are limited to `10 MB` and checked by extension, MIME type, ZIP signature and package content type, with limits on decompressed size and slide count. Legacy `.doc`/`.ppt` are not supported, and text in images, SmartArt, charts, speaker notes, headers and footers is not extracted. Files are processed in memory and binaries are not stored in MongoDB.
 - **Secrets:** `GEMINI_API_KEY`, `MONGODB_URI`, and `JWT_SECRET` live only in `server/.env` (git-ignored) and are never sent to the frontend.
 
 ---

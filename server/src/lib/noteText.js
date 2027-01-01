@@ -23,7 +23,7 @@ export function normalizeNoteText(raw) {
   return String(raw).replace(/\r\n?/g, '\n').trim();
 }
 
-function cleanTitle(title) {
+export function cleanTitle(title) {
   return typeof title === 'string' ? title.trim().slice(0, MAX_TITLE_CHARS) : '';
 }
 

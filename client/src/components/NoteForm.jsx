@@ -4,6 +4,28 @@ import { formatBytes } from '../lib/format.js';
 import Icon from './Icon.jsx';
 import { Alert, Button, Card, Field, SectionTitle, Tabs, inputClass } from './ui.jsx';
 
+const EXTENSIONS = ['.pdf', '.docx', '.pptx', '.txt', '.md'];
+const FORMAT_LIST = `${EXTENSIONS.slice(0, -1).join(', ')} or ${EXTENSIONS.at(-1)}`;
+const ACCEPT = [
+  ...EXTENSIONS,
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'text/markdown',
+].join(',');
+
+/** Returns why a file can't be uploaded, or '' if it can. The server checks again. */
+function fileProblem(file) {
+  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  if (extension === '.doc' || extension === '.ppt') {
+    return `Old ${extension} files are not supported. Save the file as ${extension}x and try again.`;
+  }
+  if (!EXTENSIONS.includes(extension)) return `Unsupported file type. Choose a ${FORMAT_LIST} file.`;
+  const limitMb = extension === '.txt' || extension === '.md' ? 1 : 10;
+  return file.size > limitMb * 1024 * 1024 ? `${extension} files must be ${limitMb} MB or smaller.` : '';
+}
+
 /** Paste text or upload a file as a new note. */
 export default function NoteForm({ deckId, onAdded }) {
   const fileInput = useRef(null);
@@ -14,11 +36,18 @@ export default function NoteForm({ deckId, onAdded }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  function chooseFile(next) {
+    const problem = next ? fileProblem(next) : '';
+    setError(problem);
+    setFile(problem ? null : next);
+    if (problem && fileInput.current) fileInput.current.value = '';
+  }
+
   async function submit(e) {
     e.preventDefault();
     if (saving) return;
     if (mode === 'upload' && !file) {
-      setError('Please choose a .txt, .md, or .pdf file first.');
+      setError(`Please choose a ${FORMAT_LIST} file first.`);
       return;
     }
     setSaving(true);
@@ -67,9 +96,9 @@ export default function NoteForm({ deckId, onAdded }) {
             <Icon name="upload" className="h-8 w-8 text-indigo-500" />
             <span className="mt-2 text-sm font-semibold text-slate-800">{file ? file.name : 'Choose a file'}</span>
             <span className="mt-1 text-xs text-slate-500">
-              {file ? formatBytes(file.size) : '.txt and .md up to 1 MB, text-based .pdf up to 10 MB'}
+              {file ? formatBytes(file.size) : 'PDF, Word (.docx) and PowerPoint (.pptx) up to 10 MB, .txt and .md up to 1 MB'}
             </span>
-            <input ref={fileInput} type="file" accept=".txt,.md,.pdf,text/plain,text/markdown,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} className="sr-only" />
+            <input ref={fileInput} type="file" accept={ACCEPT} onChange={(e) => chooseFile(e.target.files?.[0] || null)} className="sr-only" />
           </label>
         )}
         <Button type="submit" loading={saving} disabled={mode === 'upload' && !file}>

@@ -15,6 +15,7 @@ import {
   notePayloadFromPdf,
   notePayloadFromUpload,
 } from '../lib/noteText.js';
+import { notePayloadFromOffice } from '../lib/officeText.js';
 
 const router = Router();
 router.use(requireAuth); // Every deck route needs a logged-in user.
@@ -35,6 +36,16 @@ function optionalFile(req, res, next) {
     }
     return res.status(400).json({ error: 'Could not read the uploaded file' });
   });
+}
+
+/** Picks the extractor for an uploaded file by its extension. */
+function notePayloadFromFile(file) {
+  const ext = path.extname(path.basename(file.originalname || '')).toLowerCase();
+  if (ext === '.pdf') return notePayloadFromPdf(file);
+  if (ext === '.docx' || ext === '.pptx') return notePayloadFromOffice(file);
+  if (ext === '.txt' || ext === '.md') return notePayloadFromUpload(file);
+  const legacy = ext === '.doc' || ext === '.ppt' ? `Old ${ext} files are not supported. ` : '';
+  throw new InputError(`${legacy}Supported files are .pdf, .docx, .pptx, .txt and .md`, 415);
 }
 
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(value);
@@ -112,7 +123,8 @@ router.delete('/:id', async (req, res, next) => {
 });
 
 // POST /api/decks/:id/notes
-// Either JSON { title?, content } (paste) or multipart form with a "file" field (.txt or .md).
+// Either JSON { title?, content } (paste) or multipart form with a "file" field
+// (.pdf, .docx, .pptx, .txt or .md).
 router.post('/:id/notes', optionalFile, async (req, res, next) => {
   try {
     if (!isObjectId(req.params.id)) return res.status(404).json({ error: 'Deck not found' });
@@ -121,8 +133,7 @@ router.post('/:id/notes', optionalFile, async (req, res, next) => {
 
     let fields;
     if (req.file) {
-      const ext = path.extname(path.basename(req.file.originalname || '')).toLowerCase();
-      fields = ext === '.pdf' ? await notePayloadFromPdf(req.file) : notePayloadFromUpload(req.file);
+      fields = await notePayloadFromFile(req.file);
     } else {
       fields = notePayloadFromPaste(req.body);
     }
