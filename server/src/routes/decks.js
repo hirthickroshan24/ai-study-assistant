@@ -97,7 +97,7 @@ router.patch('/:id', async (req, res, next) => {
     const deck = await Deck.findOneAndUpdate(
       { _id: req.params.id, owner: req.user._id },
       { $set: update },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!deck) return res.status(404).json({ error: 'Deck not found' });
     return res.json({ deck });
@@ -160,7 +160,7 @@ router.patch('/:id/notes/:noteId', async (req, res, next) => {
       { _id: req.params.noteId, deck: req.params.id, owner: req.user._id },
       // Edited text no longer matches the uploaded file's page count.
       { $set: update, ...(update.content ? { $unset: { sourcePages: 1 } } : {}) },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!note) return res.status(404).json({ error: 'Note not found' });
     return res.json({ note });

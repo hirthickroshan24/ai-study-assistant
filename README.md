@@ -44,7 +44,7 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 | Layer | Technology |
 | --- | --- |
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, React Router 7 |
-| **Backend** | Node.js (>=20, native ESM), Express 4, Multer 2 |
+| **Backend** | Node.js (>=20.19, native ESM), Express 4, Multer 2 |
 | **Database** | MongoDB Atlas, Mongoose 8 |
 | **Auth & Security** | `bcryptjs`, `jsonwebtoken` (JWT, 7-day expiry), CORS |
 | **AI** | Google Gemini API via official `@google/genai` SDK (`gemini-3.5-flash-lite`) |
@@ -195,7 +195,7 @@ All routes except `/api/health`, `/api/auth/register`, and `/api/auth/login` req
 ## Local Development Setup
 
 ### Prerequisites
-- Node.js 20 or newer
+- Node.js 20.19 or newer
 - MongoDB Atlas cluster (ensure database user has `readWrite` on `ai-study-assistant` with the **Collection** field left blank)
 - Google Gemini API key from Google AI Studio
 

@@ -74,7 +74,7 @@ router.patch('/:id', async (req, res, next) => {
     const card = await Flashcard.findOneAndUpdate(
       { _id: req.params.id, owner: req.user._id },
       { $set: { bookmarked } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!card) return res.status(404).json({ error: 'Flashcard not found' });
     return res.json({ flashcard: card });
