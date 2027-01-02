@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
 import authRoutes from './routes/auth.js';
 import deckRoutes from './routes/decks.js';
 import aiRoutes from './routes/ai.js';
@@ -7,17 +9,63 @@ import quizRoutes from './routes/quizzes.js';
 import flashcardRoutes from './routes/flashcards.js';
 import statsRoutes from './routes/stats.js';
 import activityRoutes from './routes/activity.js';
+import { createRateLimits } from './middleware/rateLimits.js';
+import { errorHandler } from './middleware/errors.js';
+import { intFromEnv } from './lib/config.js';
+
+const READY_TIMEOUT_MS = 3000;
+
+async function pingMongo() {
+  if (mongoose.connection.readyState !== 1) throw new Error('Not connected');
+  await mongoose.connection.db.admin().command({ ping: 1 });
+}
+
+/** Rejects if the database does not answer in time. */
+function withDeadline(promise) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Database ping timed out')), READY_TIMEOUT_MS);
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
+}
+
+const allowedOrigins = () =>
+  process.env.CLIENT_ORIGIN?.split(',')
+    .map((origin) => origin.trim().replace(/\/$/, ''))
+    .filter(Boolean) ?? 'http://localhost:5173';
 
 /**
  * Builds the Express app. Kept separate from listen() so tests can import it.
  */
-export function createApp() {
+export function createApp({ pingDatabase = pingMongo } = {}) {
   const app = express();
 
-  app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(',') ?? 'http://localhost:5173' }));
-  app.use(express.json({ limit: '1mb' }));
+  // Number of reverse proxies in front of the server. Needed to see real visitor IPs when hosted.
+  app.set('trust proxy', intFromEnv('TRUST_PROXY', 0));
+  const limits = createRateLimits();
 
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(cors({ origin: allowedOrigins() }));
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store'); // Responses hold private study data.
+    next();
+  });
+
+  // Health checks come before the rate limit so monitoring is never blocked.
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/api/health/ready', async (_req, res) => {
+    try {
+      await withDeadline(pingDatabase());
+      return res.json({ status: 'ready' });
+    } catch {
+      return res.status(503).json({ status: 'unavailable' });
+    }
+  });
+
+  app.use('/api', limits.api);
+  app.use(express.json({ limit: '1mb' }));
+  app.use('/api/auth/login', limits.login);
+  app.use('/api/auth/register', limits.register);
   app.use('/api/auth', authRoutes);
   app.use('/api/decks', deckRoutes);
   app.use('/api/ai', aiRoutes);
@@ -28,12 +76,7 @@ export function createApp() {
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
-  // Central error handler. Never leaks stack traces to clients.
-  // eslint-disable-next-line no-unused-vars
-  app.use((err, _req, res, _next) => {
-    console.error(err);
-    res.status(500).json({ error: 'Something went wrong' });
-  });
+  app.use(errorHandler);
 
   return app;
 }

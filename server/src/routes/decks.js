@@ -23,7 +23,7 @@ router.use(requireAuth); // Every deck route needs a logged-in user.
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_PDF_UPLOAD_BYTES, files: 1 },
+  limits: { fileSize: MAX_PDF_UPLOAD_BYTES, files: 1, fields: 5, fieldSize: 10_000, parts: 6 },
 });
 
 /** Runs multer for an optional "file" field, and maps its errors to clean JSON responses. */

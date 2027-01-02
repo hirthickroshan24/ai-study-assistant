@@ -5,6 +5,11 @@ import { requireAuth, signToken } from '../middleware/auth.js';
 
 const router = Router();
 const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72; // bcrypt ignores anything after this.
+const MAX_EMAIL_LENGTH = 254;
+
+const areStrings = (...values) => values.every((value) => typeof value === 'string');
+const duplicateEmail = (res) => res.status(409).json({ error: 'An account with this email already exists' });
 
 // POST /api/auth/register  { name, email, password }
 router.post('/register', async (req, res, next) => {
@@ -13,19 +18,27 @@ router.post('/register', async (req, res, next) => {
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'name, email and password are required' });
     }
+    if (!areStrings(name, email, password)) {
+      return res.status(400).json({ error: 'name, email and password must be text' });
+    }
+    if (email.length > MAX_EMAIL_LENGTH) return res.status(400).json({ error: 'email is too long' });
+    if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+      return res.status(400).json({ error: `Password must be at most ${MAX_PASSWORD_BYTES} characters` });
+    }
     if (password.length < MIN_PASSWORD_LENGTH) {
       return res
         .status(400)
         .json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
     }
     const existing = await User.findOne({ email: email.toLowerCase().trim() });
-    if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
+    if (existing) return duplicateEmail(res);
 
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({ name, email, passwordHash });
     return res.status(201).json({ token: signToken(user.id), user });
   } catch (err) {
     if (err.name === 'ValidationError') return res.status(400).json({ error: err.message });
+    if (err.code === 11000) return duplicateEmail(res); // Two sign-ups at the same moment.
     return next(err);
   }
 });
@@ -35,6 +48,9 @@ router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body ?? {};
     if (!email || !password) return res.status(400).json({ error: 'email and password are required' });
+    if (!areStrings(email, password) || email.length > MAX_EMAIL_LENGTH) {
+      return res.status(400).json({ error: 'email or password is not valid' });
+    }
 
     const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+passwordHash');
     // Same message for unknown email and wrong password, so accounts can't be enumerated.
