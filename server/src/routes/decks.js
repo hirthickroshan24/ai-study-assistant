@@ -9,6 +9,7 @@ import { StudyMaterial } from '../models/StudyMaterial.js';
 import { requireAuth } from '../middleware/auth.js';
 import { buildDeckUpdate, buildNoteUpdate } from '../lib/updates.js';
 import { recordActivity } from '../lib/activity.js';
+import { intFromEnv } from '../lib/config.js';
 import {
   InputError,
   MAX_PDF_UPLOAD_BYTES,
@@ -49,6 +50,10 @@ function notePayloadFromFile(file) {
   throw new InputError(`${legacy}Supported files are .pdf, .docx, .pptx, .txt and .md`, 415);
 }
 
+// Caps apply to new items only; anything already saved stays as it is.
+const deckLimit = () => intFromEnv('MAX_DECKS_PER_USER', 30);
+const noteLimit = () => intFromEnv('MAX_NOTES_PER_DECK', 50);
+
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(value);
 
 // POST /api/decks  { title, description?, subject? }
@@ -58,6 +63,12 @@ router.post('/', async (req, res, next) => {
     if (!title) return res.status(400).json({ error: 'title is required' });
     const description = typeof req.body?.description === 'string' ? req.body.description : '';
     const subject = typeof req.body?.subject === 'string' ? req.body.subject : '';
+    if ((await Deck.countDocuments({ owner: req.user._id })) >= deckLimit()) {
+      return res.status(403).json({
+        error: `You can have up to ${deckLimit()} decks. Delete one to make room.`,
+        code: 'DECK_LIMIT',
+      });
+    }
     const deck = await Deck.create({ owner: req.user._id, title, description, subject });
     return res.status(201).json({ deck });
   } catch (err) {
@@ -132,6 +143,13 @@ router.post('/:id/notes', optionalFile, async (req, res, next) => {
     if (!isObjectId(req.params.id)) return res.status(404).json({ error: 'Deck not found' });
     const deckExists = await Deck.exists({ _id: req.params.id, owner: req.user._id });
     if (!deckExists) return res.status(404).json({ error: 'Deck not found' });
+
+    if ((await Note.countDocuments({ deck: req.params.id, owner: req.user._id })) >= noteLimit()) {
+      return res.status(403).json({
+        error: `A deck can hold up to ${noteLimit()} notes. Delete one or use another deck.`,
+        code: 'NOTE_LIMIT',
+      });
+    }
 
     let fields;
     if (req.file) {

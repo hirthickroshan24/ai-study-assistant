@@ -13,10 +13,16 @@ import {
   generateNoteQuiz,
 } from '../services/aiService.js';
 import { generateQuickSummary } from '../services/studyService.js';
+import { runAsAiUser } from '../services/aiUsage.js';
 import { materialRoutes } from './materials.js';
 
 const router = Router();
 router.use(requireAuth);
+// Only POST requests call Gemini: limit them per minute and count their calls per day.
+router.use((req, res, next) => {
+  if (req.method !== 'POST') return next();
+  return req.app.locals.aiRateLimit(req, res, (err) => (err ? next(err) : runAsAiUser(req.user.id, next)));
+});
 
 const isObjectId = (value) => /^[a-f\d]{24}$/i.test(value);
 

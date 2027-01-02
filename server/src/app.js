@@ -43,6 +43,7 @@ export function createApp({ pingDatabase = pingMongo } = {}) {
   // Number of reverse proxies in front of the server. Needed to see real visitor IPs when hosted.
   app.set('trust proxy', intFromEnv('TRUST_PROXY', 0));
   const limits = createRateLimits();
+  app.locals.aiRateLimit = limits.ai;
 
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: allowedOrigins() }));

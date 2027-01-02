@@ -18,6 +18,12 @@ import { Deck } from '../src/models/Deck.js';
 import { Note } from '../src/models/Note.js';
 import { StudyActivity } from '../src/models/StudyActivity.js';
 import { resetGeminiClientFactory, setGeminiClientFactory } from '../src/services/gemini.js';
+import { AiUsage } from '../src/models/AiUsage.js';
+
+// Usage limits have their own tests in usageLimits.test.js.
+AiUsage.updateOne = async () => ({ modifiedCount: 1 });
+process.env.AI_REQUESTS_PER_MINUTE = '1000';
+Note.countDocuments = async () => 0;
 
 process.env.JWT_SECRET ??= 'test-secret';
 process.env.GEMINI_API_KEY ??= 'test-gemini-key';

@@ -14,6 +14,8 @@ import {
   notePayloadFromUpload,
 } from '../src/lib/noteText.js';
 
+Note.countDocuments = async () => 0;
+
 process.env.JWT_SECRET ??= 'test-secret';
 
 /** Builds a tiny valid single-page PDF containing readable ASCII text. */

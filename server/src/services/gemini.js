@@ -159,6 +159,13 @@ export function parseJsonResponse(rawText) {
   }
 }
 
+// Runs just before every real request to Gemini. Used for the daily usage limits.
+let beforeCall = async () => {};
+
+export function setBeforeGeminiCall(hook) {
+  beforeCall = hook;
+}
+
 /**
  * Sends a prompt to Gemini and returns the generated text.
  * Supports dependency injection via `client` for automated tests.
@@ -191,6 +198,8 @@ export async function generateText({
   if (systemInstruction) requestConfig.systemInstruction = systemInstruction;
   if (responseMimeType) requestConfig.responseMimeType = responseMimeType;
   if (maxOutputTokens) requestConfig.maxOutputTokens = maxOutputTokens;
+
+  await beforeCall();
 
   try {
     const response = await withTimeout(
