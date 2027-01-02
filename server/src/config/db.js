@@ -10,6 +10,7 @@ export async function connectDB(uri = process.env.MONGODB_URI) {
   }
   mongoose.set('strictQuery', true);
   await mongoose.connect(uri);
-  console.log(`MongoDB connected: ${mongoose.connection.host}`);
+  // The database name shows that the expected data is in use (it is not a secret).
+  console.log(`MongoDB connected: ${mongoose.connection.host}, database "${mongoose.connection.name}"`);
   return mongoose.connection;
 }

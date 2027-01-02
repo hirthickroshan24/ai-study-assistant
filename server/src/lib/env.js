@@ -15,6 +15,7 @@ export const NUMBER_SETTINGS = [
 ];
 
 const MIN_SECRET_CHARS = 32;
+const MIN_INVITE_CHARS = 8;
 const has = (env, name) => typeof env[name] === 'string' && env[name].trim() !== '';
 
 /**
@@ -40,6 +41,9 @@ export function checkEnv(env = process.env) {
   }
   if (!has(env, 'GEMINI_API_KEY')) strict.push('GEMINI_API_KEY is not set, so AI features will not work.');
   if (production && !has(env, 'CLIENT_ORIGIN')) errors.push('CLIENT_ORIGIN is not set (the frontend address).');
+  if (production && (env.INVITE_CODE?.trim().length ?? 0) < MIN_INVITE_CHARS) {
+    errors.push(`INVITE_CODE must be at least ${MIN_INVITE_CHARS} characters, so strangers cannot sign up.`);
+  }
   for (const name of NUMBER_SETTINGS) {
     if (has(env, name) && !/^\d+$/.test(env[name].trim())) errors.push(`${name} must be a whole number.`);
   }

@@ -25,4 +25,4 @@ try {
 mongoose.connection.on('disconnected', () => console.warn('MongoDB disconnected. Retrying...'));
 mongoose.connection.on('reconnected', () => console.log('MongoDB reconnected.'));
 
-createApp().listen(PORT, () => console.log(`API listening on port ${PORT}`));
+createApp().listen(PORT, '0.0.0.0', () => console.log(`API listening on port ${PORT}`));

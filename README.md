@@ -55,7 +55,7 @@ All numbers can be changed in `server/.env` (see `server/.env.example`).
 | --- | --- |
 | **Frontend** | React 19, Vite 6, Tailwind CSS v4, React Router 7 |
 | **Backend** | Node.js (>=20.19, native ESM), Express 4, Multer 2 |
-| **Database** | MongoDB Atlas, Mongoose 8 |
+| **Database** | MongoDB Atlas, Mongoose 9 |
 | **Auth & Security** | `bcryptjs`, `jsonwebtoken` (JWT, 7-day expiry), CORS |
 | **AI** | Google Gemini API via official `@google/genai` SDK (`gemini-3.5-flash-lite`) |
 | **PDF Extraction** | `unpdf` (native ESM, zero native/canvas dependencies) |
@@ -199,6 +199,12 @@ All routes except `/api/health`, `/api/auth/register`, and `/api/auth/login` req
 - **Quiz integrity:** `Quiz.toPublicJSON()` omits `correctIndex` and `explanation` before submission. Scoring runs exclusively on the backend, and repeated submissions are blocked with `409`.
 - **Upload safety:** `.txt`/`.md` limited to `1 MB` (NUL-byte & strict UTF-8 checks); `.pdf` limited to `10 MB` (extension, MIME type, and `%PDF-` magic header checks). `.docx`/`.pptx` are limited to `10 MB` and checked by extension, MIME type, ZIP signature and package content type, with limits on decompressed size and slide count. Legacy `.doc`/`.ppt` are not supported, and text in images, SmartArt, charts, speaker notes, headers and footers is not extracted. Files are processed in memory and binaries are not stored in MongoDB.
 - **Secrets:** `GEMINI_API_KEY`, `MONGODB_URI`, and `JWT_SECRET` live only in `server/.env` (git-ignored) and are never sent to the frontend.
+
+---
+
+## Deployment
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for backup, Render and Vercel steps.
 
 ---
 

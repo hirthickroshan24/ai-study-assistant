@@ -10,6 +10,7 @@ export default function SignupPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,7 +25,7 @@ export default function SignupPage() {
     }
     setSubmitting(true);
     try {
-      await register(name.trim(), email.trim(), password);
+      await register(name.trim(), email.trim(), password, inviteCode.trim());
       navigate('/');
     } catch (err) {
       setError(err.message);
@@ -56,6 +57,9 @@ export default function SignupPage() {
         </Field>
         <Field label="Password" id="password">
           <input id="password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" className={inputClass} />
+        </Field>
+        <Field label="Invite code" id="invite">
+          <input id="invite" type="text" autoComplete="off" autoCapitalize="none" spellCheck="false" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} placeholder="Given to you by the app owner" className={inputClass} />
         </Field>
         <Button type="submit" size="lg" loading={submitting} className="w-full">
           {submitting ? 'Creating account...' : 'Create account'}

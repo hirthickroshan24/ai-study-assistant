@@ -119,7 +119,7 @@ test('startup checks: local is lenient, production is strict, values are never p
   const dev = checkEnv(local);
   assert.deepEqual(dev.errors, []);
   assert.equal(dev.warnings.length, 2);
-  const prod = checkEnv({ ...local, NODE_ENV: 'production' });
+  const prod = checkEnv({ ...local, INVITE_CODE: 'long-enough-code', NODE_ENV: 'production' });
   assert.equal(prod.errors.length, 3);
   assert.doesNotMatch([...prod.errors, ...dev.warnings].join(' '), /short-secret|localhost/);
   assert.equal(checkEnv({}).errors.length, 2);

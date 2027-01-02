@@ -54,7 +54,12 @@ export function createApp({ pingDatabase = pingMongo } = {}) {
 
   // Health checks come before the rate limit so monitoring is never blocked.
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-  app.get('/api/health/ready', async (_req, res) => {
+  app.get('/api/health/ready', async (req, res) => {
+    // Temporary aid for choosing TRUST_PROXY after hosting. Leave PROXY_DEBUG unset otherwise.
+    if (process.env.PROXY_DEBUG === 'true') {
+      const hops = req.headers['x-forwarded-for']?.split(',').length ?? 0;
+      console.log(`Proxy check: forwarded addresses=${hops}, TRUST_PROXY=${app.get('trust proxy')}, visitor=${req.ip}`);
+    }
     try {
       await withDeadline(pingDatabase());
       return res.json({ status: 'ready' });
