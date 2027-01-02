@@ -6,7 +6,7 @@ import { User } from '../models/User.js';
  */
 export function signToken(userId, secret = process.env.JWT_SECRET) {
   if (!secret) throw new Error('JWT_SECRET is not set.');
-  return jwt.sign({ sub: userId }, secret, { expiresIn: '7d' });
+  return jwt.sign({ sub: userId }, secret, { algorithm: 'HS256', expiresIn: '7d' });
 }
 
 /**
@@ -18,13 +18,23 @@ export async function requireAuth(req, res, next) {
   if (scheme !== 'Bearer' || !token) {
     return res.status(401).json({ error: 'Missing or malformed Authorization header' });
   }
+  let userId;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.sub);
+    userId = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] }).sub;
+  } catch (err) {
+    if (err.name === 'TokenExpiredError') {
+      return res.status(401).json({ error: 'Your session has expired. Please sign in again.', code: 'TOKEN_EXPIRED' });
+    }
+    return res.status(401).json({ error: 'Invalid or expired token', code: 'TOKEN_INVALID' });
+  }
+  try {
+    const user = await User.findById(userId);
     if (!user) return res.status(401).json({ error: 'User no longer exists' });
     req.user = user;
     return next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+  } catch (err) {
+    if (err.name === 'CastError') return res.status(401).json({ error: 'Invalid or expired token' });
+    // A database problem is not a bad token: answering 401 would sign the user out.
+    return next(err);
   }
 }

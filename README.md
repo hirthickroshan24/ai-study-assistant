@@ -39,6 +39,16 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 
 ---
 
+## Security and limits
+
+- Sign-in: 10 wrong passwords per email and IP (30 per IP) every 15 minutes. Sign-up: 10 per IP per hour. API: 300 requests per IP every 15 minutes.
+- AI: 30 Gemini calls per user and 400 in total per day (resets at midnight US Pacific), 10 AI requests per user per minute.
+- Storage: 30 decks per user and 50 notes per deck (existing items are never removed).
+- Expired sessions return you to sign-in, then back to the page you were on.
+- `/api/health` reports that the server is up; `/api/health/ready` also checks the database.
+
+All numbers can be changed in `server/.env` (see `server/.env.example`).
+
 ## Technology Stack
 
 | Layer | Technology |

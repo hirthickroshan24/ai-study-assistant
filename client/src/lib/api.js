@@ -13,6 +13,8 @@ export function setToken(token) {
   }
 }
 
+export const SESSION_EXPIRED_EVENT = 'study-assistant:session-expired';
+
 /**
  * Shared fetch wrapper for the backend API.
  * Automatically attaches the JWT Bearer token and parses JSON error responses.
@@ -40,6 +42,11 @@ export async function apiRequest(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // The server rejected the token we sent. Ignore late replies for an older token.
+    if (res.status === 401 && token && token === getToken() && !/^\/api\/auth\/(login|register)/.test(path)) {
+      setToken(null);
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
     const error = new Error(data.error || `Request failed (${res.status})`);
     error.status = res.status;
     error.retryable = Boolean(data.retryable);

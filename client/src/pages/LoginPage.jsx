@@ -1,26 +1,25 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthLayout from '../components/AuthLayout.jsx';
 import { Alert, Button, Field, inputClass } from '../components/ui.jsx';
 
 export default function LoginPage() {
-  const { user, login } = useAuth();
-  const navigate = useNavigate();
+  const { user, login, endReason } = useAuth();
+  const from = useLocation().state?.from || '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={from} replace />;
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      await login(email, password);
-      navigate('/');
+      await login(email, password); // The redirect above then returns to the earlier page.
     } catch (err) {
       setError(err.message);
     } finally {
@@ -41,6 +40,11 @@ export default function LoginPage() {
         </>
       }
     >
+      {endReason === 'expired' && !error && (
+        <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Your session has expired. Sign in again to carry on.
+        </p>
+      )}
       <Alert className="mb-4">{error}</Alert>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Email" id="email">
