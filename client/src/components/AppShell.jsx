@@ -95,11 +95,11 @@ export default function AppShell() {
         <Sidebar />
       </aside>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
-        <Logo />
-        <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="rounded-lg p-2 text-slate-700 hover:bg-slate-100">
+      <header className="sticky top-0 z-20 flex items-center gap-1 border-b border-slate-200 bg-white/90 px-1 py-2 backdrop-blur sm:px-5 lg:hidden">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="flex shrink-0 items-center justify-center rounded-lg p-3 text-slate-700 hover:bg-slate-100">
           <Icon name="menu" />
         </button>
+        <Logo />
       </header>
 
       {open && (
