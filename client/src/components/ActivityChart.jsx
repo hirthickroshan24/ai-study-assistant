@@ -29,7 +29,7 @@ export default function ActivityChart({ daily }) {
         <span>Today</span>
       </div>
       <details className="mt-3 text-xs text-slate-600">
-        <summary className="font-medium text-indigo-600">View as table</summary>
+        <summary className="content-center font-medium text-indigo-600">View as table</summary>
         <table className="mt-2 w-full text-left">
           <thead>
             <tr className="text-slate-400">

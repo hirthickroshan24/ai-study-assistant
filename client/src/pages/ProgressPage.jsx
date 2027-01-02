@@ -17,7 +17,7 @@ export default function ProgressPage() {
         stats.loading && <Loading label="Loading your progress..." />
       ) : (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             <StatCard icon="flame" label="Current streak" value={plural(data.streak.current, 'day')} />
             <StatCard icon="target" label="Longest streak" value={plural(data.streak.longest, 'day')} />
             <StatCard icon="review" label="Card reviews" value={data.totals.cardsReviewed} hint="all time" />
@@ -52,7 +52,7 @@ export default function ProgressPage() {
                   return (
                     <li key={deck.id} className="py-3">
                       <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-sm">
-                        <Link to={`/decks/${deck.id}`} className="font-semibold text-slate-900 hover:text-indigo-600">{deck.title}</Link>
+                        <Link to={`/decks/${deck.id}`} className="tap inline-block content-center font-semibold text-slate-900 hover:text-indigo-600">{deck.title}</Link>
                         <span className="text-xs text-slate-500">
                           {d.mastered}/{d.cards} mastered · {d.due} due · {d.averageScore === null ? 'no quizzes' : `${d.averageScore}% quiz average`}
                         </span>

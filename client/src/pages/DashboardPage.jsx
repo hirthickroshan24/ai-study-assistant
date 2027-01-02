@@ -29,7 +29,7 @@ export default function DashboardPage() {
         stats.loading && <Loading label="Loading your dashboard..." />
       ) : (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             <StatCard icon="flame" label="Study streak" value={plural(data.streak.current, 'day')} hint={data.streak.studiedToday ? 'Studied today' : data.streak.current ? 'Study today to keep it' : 'Study today to start one'} />
             <StatCard icon="review" label="Cards due" value={data.due} hint={plural(data.totals.flashcards, 'card') + ' in total'} />
             <StatCard icon="quiz" label="Average score" value={data.totals.averageScore === null ? '—' : `${data.totals.averageScore}%`} hint={plural(data.totals.quizzesTaken, 'quiz', 'quizzes') + ' taken'} />
@@ -46,7 +46,7 @@ export default function DashboardPage() {
             </div>
           )}
 
-          <div className="grid gap-5 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <DailyGoalCard goal={data.goal} today={data.today} onSaved={stats.reload} />
             </div>
@@ -56,7 +56,7 @@ export default function DashboardPage() {
             </Card>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Card>
               <SectionTitle title="Recent decks" action={<Button variant="ghost" size="sm" to="/decks">View all</Button>} />
               {!decks.data ? (

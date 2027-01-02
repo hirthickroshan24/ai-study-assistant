@@ -24,7 +24,7 @@ export default function DeckForm({ initial = {}, submitLabel, onSubmit, onCancel
   return (
     <form onSubmit={handle} className="space-y-4">
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Title" id={`${idPrefix}-title`}>
           <input id={`${idPrefix}-title`} required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Biology Midterm" className={inputClass} />
         </Field>

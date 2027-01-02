@@ -77,7 +77,7 @@ export default function DecksPage() {
       )}
 
       {decks.length > 0 && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]">
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]">
           <div className="relative">
             <Icon name="search" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search decks..." aria-label="Search decks" className={`${inputClass} pl-9`} />
@@ -110,7 +110,7 @@ export default function DecksPage() {
           Try a different search or filter.
         </EmptyState>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((deck) => (
             <article key={deck.id} className={`flex animate-rise flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-card transition hover:border-indigo-300 hover:shadow-lift ${editingId === deck.id ? 'sm:col-span-2 xl:col-span-3' : ''}`}>
               {editingId === deck.id ? (
@@ -122,7 +122,7 @@ export default function DecksPage() {
                       {deck.subject && <Badge tone="indigo">{deck.subject}</Badge>}
                       {info[deck.id]?.due > 0 && <Badge tone="amber">{info[deck.id].due} due</Badge>}
                     </div>
-                    <Link to={`/decks/${deck.id}`} className="block break-words text-base font-semibold text-slate-900 hover:text-indigo-600">{deck.title}</Link>
+                    <Link to={`/decks/${deck.id}`} className="tap block content-center text-base font-semibold text-slate-900 hover:text-indigo-600">{deck.title}</Link>
                     <p className="mt-1.5 line-clamp-2 text-sm text-slate-500">{deck.description || 'No description yet.'}</p>
                     <p className="mt-3 text-xs text-slate-400">
                       {plural(info[deck.id]?.notes ?? 0, 'note')} · {plural(info[deck.id]?.cards ?? 0, 'card')} · updated {timeAgo(deck.updatedAt)}

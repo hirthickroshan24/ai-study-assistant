@@ -23,6 +23,25 @@
   :focus-visible { outline: 2px solid var(--color-indigo-500); outline-offset: 2px; }
 }
 
+@layer base {
+  /* Long words and file names wrap instead of widening the page. */
+  body { overflow-wrap: anywhere; }
+  /* Buttons keep whole words, and tables scroll sideways instead of crushing columns. */
+  button, th, td { overflow-wrap: normal; }
+}
+
+/* Finger-sized controls on phones and tablets. */
+@media (pointer: coarse), (max-width: 1023px) {
+  button, select, summary, .tap,
+  input:not([type='checkbox']):not([type='radio']):not([type='file']) { min-height: 2.75rem; }
+  button { min-width: 2.75rem; }
+}
+
+/* iPhones zoom the page when a field with text under 16px is focused. */
+@media (pointer: coarse), (max-width: 767px) {
+  input, select, textarea { font-size: 1rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

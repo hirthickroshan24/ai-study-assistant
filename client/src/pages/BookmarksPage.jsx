@@ -52,7 +52,7 @@ export default function BookmarksPage() {
                   <Button variant="secondary" size="sm" onClick={() => toggle(card.id)} aria-expanded={open.has(card.id)}>
                     {open.has(card.id) ? 'Hide answer' : 'Show answer'}
                   </Button>
-                  <Link to={`/decks/${card.deckId}`}><Badge tone="indigo">{card.deckTitle || 'Deck'}</Badge></Link>
+                  <Link to={`/decks/${card.deckId}`} className="tap inline-flex items-center"><Badge tone="indigo" className="!rounded-lg">{card.deckTitle || 'Deck'}</Badge></Link>
                 </div>
               </li>
             ))}

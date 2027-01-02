@@ -31,7 +31,7 @@ const components = {
 /** Renders AI-written Markdown. Raw HTML is ignored and images are never loaded. */
 export default function Markdown({ children }) {
   return (
-    <div className="break-words text-sm leading-7 text-slate-700">
+    <div className="mx-auto max-w-3xl text-[0.9375rem] leading-7 text-slate-700 sm:text-sm sm:leading-7">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} disallowedElements={['img']}>
         {children}
       </ReactMarkdown>

@@ -103,7 +103,7 @@ function DeckView({ deckId }) {
             <Card className="space-y-5">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <Tabs label="AI tools" value={aiTab} onChange={setAiTab} tabs={[['summary', 'Summary'], ['flashcards', 'Flashcards'], ['quiz', 'Quiz']]} />
-                <select value={selected.id} onChange={(e) => setSelectedId(e.target.value)} aria-label="Select a note for AI tools" className={`${inputClass} lg:w-72`}>
+                <select value={selected.id} onChange={(e) => setSelectedId(e.target.value)} aria-label="Select a note for AI tools" className={`${inputClass} lg:w-96`}>
                   {notes.map((n) => <option key={n.id} value={n.id}>{n.title}</option>)}
                 </select>
               </div>

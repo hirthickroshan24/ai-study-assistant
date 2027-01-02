@@ -77,11 +77,20 @@ export default function AppShell() {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Keep the page behind the menu still, and close it if the screen becomes wide.
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const onWiden = () => desktop.matches && setOpen(false);
+    desktop.addEventListener('change', onWiden);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', onWiden);
+      document.body.style.overflow = '';
+    };
   }, [open]);
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-slate-200 bg-white lg:block">
         <Sidebar />
       </aside>
@@ -103,7 +112,7 @@ export default function AppShell() {
       )}
 
       <main className="px-4 py-6 sm:px-8 sm:py-8 lg:pl-72">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-5xl 2xl:max-w-6xl">
           <Outlet />
         </div>
       </main>

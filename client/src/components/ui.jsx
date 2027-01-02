@@ -22,7 +22,7 @@ export function Button({ variant = 'primary', size = 'md', icon, loading, to, cl
       {children}
     </>
   );
-  if (to) return <Link to={to} className={classes} {...rest}>{content}</Link>;
+  if (to) return <Link to={to} className={`tap ${classes}`} {...rest}>{content}</Link>;
   return (
     <button type="button" className={classes} disabled={disabled || loading} {...rest}>
       {content}
@@ -32,7 +32,7 @@ export function Button({ variant = 'primary', size = 'md', icon, loading, to, cl
 
 export function Card({ as: Tag = 'section', className = '', children, ...rest }) {
   return (
-    <Tag className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-card sm:p-6 ${className}`} {...rest}>
+    <Tag className={`rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card sm:p-6 ${className}`} {...rest}>
       {children}
     </Tag>
   );
@@ -57,7 +57,7 @@ export function SectionTitle({ title, hint, action }) {
         <h2 className="text-base font-semibold text-slate-900">{title}</h2>
         {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
       </div>
-      {action}
+      {action && <div className="ml-auto">{action}</div>}
     </div>
   );
 }
@@ -202,7 +202,7 @@ export function ConfirmButton({ label, question, onConfirm, iconOnly = false }) 
 
   if (!asking) {
     return (
-      <Button variant="dangerGhost" size="sm" icon="trash" onClick={() => setAsking(true)} aria-label={label}>
+      <Button variant="dangerGhost" size="sm" icon="trash" onClick={() => setAsking(true)} aria-label={label} className="shrink-0 whitespace-nowrap">
         {!iconOnly && label}
       </Button>
     );

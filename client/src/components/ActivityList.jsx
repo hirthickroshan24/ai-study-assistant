@@ -27,7 +27,7 @@ export default function ActivityList({ items }) {
             <div className="shrink-0 text-right">
               <p className="text-xs text-slate-400">{timeAgo(item.occurredAt)}</p>
               {item.quizId && (
-                <Link to={`/quizzes/${item.quizId}`} className="text-xs font-medium text-indigo-600 hover:text-indigo-700">Results</Link>
+                <Link to={`/quizzes/${item.quizId}`} className="tap inline-flex items-center px-1 text-xs font-medium text-indigo-600 hover:text-indigo-700">Results</Link>
               )}
             </div>
           </li>

@@ -39,7 +39,7 @@ function QuickOverview({ summary }) {
         <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Overview</h4>
         <p className="mt-2 text-sm leading-relaxed text-slate-800">{summary.overview}</p>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <ListBlock title="Main concepts" items={summary.mainConcepts} />
         <ListBlock title="Important topics" items={summary.importantTopics} />
         <ListBlock title="Key takeaways" items={summary.importantPoints} />
@@ -48,7 +48,7 @@ function QuickOverview({ summary }) {
       {summary.keyDefinitions?.length > 0 && (
         <div>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-indigo-600">Important definitions</h4>
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {summary.keyDefinitions.map((def, idx) => (
               <div key={idx} className="rounded-xl border border-slate-200 p-3.5">
                 <dt className="text-sm font-semibold text-slate-900">{def.term}</dt>
@@ -147,7 +147,7 @@ export default function SummaryPanel({ note, onSummaryUpdated }) {
     <div className="space-y-4">
       <SectionTitle title="AI study notes" hint={`Generated from "${note.title}". Each mode is saved separately.`} />
 
-      <div role="radiogroup" aria-label="Generation mode" className="grid gap-3 md:grid-cols-3">
+      <div role="radiogroup" aria-label="Generation mode" className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {MODES.map(([key, title, modeIcon, text]) => (
           <button
             key={key}
@@ -228,7 +228,7 @@ export default function SummaryPanel({ note, onSummaryUpdated }) {
       ) : hasResult ? (
         <div className="animate-rise space-y-3">
           {mode !== 'quick' ? (
-            <article className="rounded-2xl border border-slate-200 p-4 sm:p-6">
+            <article className="border-t border-slate-200 pt-4 sm:rounded-2xl sm:border sm:p-6">
               <Suspense fallback={<Loading label="Loading notes..." />}>
                 <Markdown>{material.content}</Markdown>
               </Suspense>
