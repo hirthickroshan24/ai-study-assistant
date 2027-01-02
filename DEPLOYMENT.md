@@ -44,7 +44,6 @@ Environment variables:
 | `MONGODB_URI` | Same string as your local `.env`, including the database name |
 | `JWT_SECRET` | A new random value: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `GEMINI_API_KEY` | Your key |
-| `INVITE_CODE` | Your own code, at least 8 characters. Make it hard to guess |
 | `CLIENT_ORIGIN` | `https://example.invalid` for now; replaced in step 4 |
 | `TRUST_PROXY` | `1` for now; checked in step 5 |
 | `PROXY_DEBUG` | `true` for now; removed in step 5 |
@@ -94,7 +93,7 @@ This makes the rate limits see each visitor's own address.
 - [ ] Sign in with your existing account; old decks and study material are there
 - [ ] Open a saved Detailed Explanation; maths and fonts display
 - [ ] Add a note by upload, and generate one summary
-- [ ] Sign-up fails with a wrong invite code and works with the right one
+- [ ] A new account can be created with just a name, email and password
 - [ ] Refresh on a deck page
 - [ ] Try it on your phone
 - [ ] The browser console shows no blocked-content (CSP) or CORS errors

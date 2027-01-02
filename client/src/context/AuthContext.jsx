@@ -63,10 +63,10 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const register = useCallback(async (name, email, password, inviteCode) => {
+  const register = useCallback(async (name, email, password) => {
     const data = await apiRequest('/api/auth/register', {
       method: 'POST',
-      body: { name, email, password, inviteCode },
+      body: { name, email, password },
     });
     setToken(data.token);
     setEndReason('');

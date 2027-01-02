@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { createHash, timingSafeEqual } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
@@ -9,18 +8,10 @@ const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_BYTES = 72; // bcrypt ignores anything after this.
 const MAX_EMAIL_LENGTH = 254;
 
-/** True when no invite code is configured, or the given one matches it. */
-function inviteAccepted(given) {
-  const expected = process.env.INVITE_CODE?.trim();
-  if (!expected) return true; // Local development. Production refuses to start without one.
-  const digest = (text) => createHash('sha256').update(text).digest();
-  return typeof given === 'string' && timingSafeEqual(digest(given.trim()), digest(expected));
-}
-
 const areStrings = (...values) => values.every((value) => typeof value === 'string');
 const duplicateEmail = (res) => res.status(409).json({ error: 'An account with this email already exists' });
 
-// POST /api/auth/register  { name, email, password, inviteCode }
+// POST /api/auth/register  { name, email, password }
 router.post('/register', async (req, res, next) => {
   try {
     const { name, email, password } = req.body ?? {};
@@ -38,10 +29,6 @@ router.post('/register', async (req, res, next) => {
       return res
         .status(400)
         .json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters` });
-    }
-    // Checked before looking up the email, so outsiders can't tell which emails exist.
-    if (!inviteAccepted(req.body.inviteCode)) {
-      return res.status(403).json({ error: 'That invite code is not valid', code: 'INVITE_INVALID' });
     }
     const existing = await User.findOne({ email: email.toLowerCase().trim() });
     if (existing) return duplicateEmail(res);
