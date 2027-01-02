@@ -161,7 +161,7 @@ function slideOrder(presentation, relationships, mainPart) {
   return slides;
 }
 
-function extractPptx(buffer, mainPart) {
+function extractPptx(buffer, mainPart, info) {
   const relsPart = path.posix.join(
     path.posix.dirname(mainPart),
     '_rels',
@@ -170,6 +170,7 @@ function extractPptx(buffer, mainPart) {
   const index = readParts(buffer, [mainPart, relsPart]);
   const slides = slideOrder(parseXml(index.get(mainPart)), parseXml(index.get(relsPart)), mainPart);
   const parts = readParts(buffer, slides);
+  info.pages = slides.length;
 
   return slides
     .map((name, i) => {
@@ -217,8 +218,9 @@ export function notePayloadFromOffice(file) {
   }
 
   let text;
+  const info = {};
   try {
-    text = format.extract(buffer, findMainPart(buffer, format));
+    text = format.extract(buffer, findMainPart(buffer, format), info);
   } catch (err) {
     if (err instanceof InputError) throw err;
     throw damaged(format.label);
@@ -230,5 +232,5 @@ export function notePayloadFromOffice(file) {
   }
   const content = validateNoteContent(normalized);
   const title = cleanTitle(fileName.slice(0, -extension.length)) || `Uploaded ${format.label}`;
-  return { title, content, source: 'upload', fileName };
+  return { title, content, source: 'upload', fileName, sourcePages: info.pages ?? null };
 }

@@ -30,6 +30,15 @@
   button, th, td { overflow-wrap: normal; }
 }
 
+/* Long equations scroll inside their own line instead of widening the page. */
+.katex { overflow-wrap: normal; }
+.katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-block: 0.25rem; }
+.katex-display > .katex { display: block; width: max-content; min-width: 100%; }
+:not(.katex-display) > .katex {
+  display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+  vertical-align: middle; padding-block: 0.125rem;
+}
+
 /* Finger-sized controls on phones and tablets. */
 @media (pointer: coarse), (max-width: 1023px) {
   button, select, summary, .tap,

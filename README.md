@@ -27,6 +27,9 @@ AI Study Assistant organizes study material into user-owned **Decks** and **Note
 - **Authentication & Sessions:** Registration, bcrypt password hashing, JWT Bearer auth, protected routes, and session restore on refresh.
 - **Study Decks:** Create, list, inline edit, and delete decks (with inline Cancel / Confirm Delete confirmation).
 - **Study Notes & Uploads:** Paste text or upload UTF-8 `.txt`/`.md` (up to `1 MB`) and text-based `.pdf`, `.docx` and `.pptx` files (up to `10 MB`). Inline edit and delete.
+- **Study note quality:** Detailed notes aim for plain explanations, worked examples and common mistakes; Exam Preparation has 2, 5 and 10-mark questions, output prediction, code tracing and programming questions. AI additions are boxed and labelled, and the original slide or page text is shown separately.
+- **Maths:** LaTeX is rendered with KaTeX.
+- **Coverage report:** shows which pages or slides were read and mentioned. For saved data, run `node scripts/check-material.js` in `server/` (read-only).
 - **AI Study Notes:** Three modes, each saved and regenerated separately. Long notes are processed in parts of about 8,000 characters, with progress saved so an interrupted job can resume.
 - **AI Flashcards:** Generate, view one card at a time, reveal answers, navigate Previous/Next, and safely regenerate (old cards are preserved if generation fails).
 - **AI Quizzes & History:** Generate MCQs, track unanswered questions, submit for server-side scoring, review explanations after submission, and view past attempts on the dashboard.
@@ -244,7 +247,8 @@ npm run build
 ```
 
 Latest verified results:
-- Backend tests: **68 / 68 passing**
+- Backend tests: **118 / 118 passing**
+- Frontend tests (`cd client && npm test`): **11 / 11 passing**
 - Frontend build: **succeeded** (`vite build`)
 - Live smoke verification against MongoDB Atlas and `gemini-3.5-flash-lite`: summary, flashcards, quiz generation, quiz submission/scoring, and persistence verified.
 

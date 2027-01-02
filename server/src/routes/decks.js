@@ -158,7 +158,8 @@ router.patch('/:id/notes/:noteId', async (req, res, next) => {
     const update = buildNoteUpdate(req.body);
     const note = await Note.findOneAndUpdate(
       { _id: req.params.noteId, deck: req.params.id, owner: req.user._id },
-      { $set: update },
+      // Edited text no longer matches the uploaded file's page count.
+      { $set: update, ...(update.content ? { $unset: { sourcePages: 1 } } : {}) },
       { new: true, runValidators: true }
     );
     if (!note) return res.status(404).json({ error: 'Note not found' });

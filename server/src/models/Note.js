@@ -31,6 +31,8 @@ const noteSchema = new mongoose.Schema(
     source: { type: String, enum: ['paste', 'upload'], default: 'paste' },
     fileName: { type: String, default: null },
     aiSummary: { type: aiSummarySchema, default: null },
+    // Pages or slides in the uploaded file, including ones without readable text.
+    sourcePages: { type: Number, default: null },
   },
   { timestamps: true }
 );

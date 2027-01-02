@@ -299,3 +299,22 @@ test('invalid modes, other users and anonymous requests are refused', async () =
   assert.equal(prompts.length, 0);
   assert.equal(stored.size, 0);
 });
+
+test('regenerating keeps the replaced version', async () => {
+  await generate('detailed');
+  const first = (await list()).detailed.content;
+  useGemini((prompt) => answer(prompt).replaceAll('Explained.', 'Second.'));
+  await generate('detailed', { restart: true });
+  const { detailed } = await list();
+  assert.equal(detailed.previous.content, first);
+  assert.match(detailed.content, /Second\./);
+  assert.equal(detailed.coverage.readable.length, 43);
+  assert.deepEqual(detailed.coverage.notMentioned, []);
+});
+
+test('unfinished work from an older prompt version starts over', async () => {
+  await step('detailed');
+  stored.get('detailed').draft.version = 1;
+  assert.equal((await list()).detailed.progress, null);
+  assert.equal((await (await step('detailed')).json()).progress.completed, 1);
+});

@@ -1,10 +1,14 @@
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import 'katex/dist/katex.min.css';
+import { rehypePlugins, remarkPlugins } from '../lib/markdownPlugins.js';
+import { prepareMath } from '../lib/mathText.js';
 
 const styled = (Tag, className) =>
   function Styled({ node, ...props }) {
     return <Tag className={className} {...props} />;
   };
+
+const textOf = (node) => node.value ?? (node.children ?? []).map(textOf).join('');
 
 const components = {
   h1: styled('h3', 'mt-8 mb-3 text-xl font-bold tracking-tight text-slate-900 first:mt-0'),
@@ -14,7 +18,16 @@ const components = {
   p: styled('p', 'my-3'),
   ul: styled('ul', 'my-3 list-disc space-y-1.5 pl-5 marker:text-indigo-400'),
   ol: styled('ol', 'my-3 list-decimal space-y-1.5 pl-5 marker:text-indigo-500'),
-  blockquote: styled('blockquote', 'my-3 rounded-r-lg border-l-4 border-indigo-300 bg-indigo-50/60 px-4 py-1'),
+  blockquote: ({ node, ...props }) => (
+    <blockquote
+      className={
+        textOf(node).trimStart().startsWith('Added by AI')
+          ? 'my-4 rounded-xl border border-dashed border-amber-400 bg-amber-50 px-4 py-2 [&>p:first-child]:text-xs [&>p:first-child]:text-amber-900'
+          : 'my-3 rounded-r-lg border-l-4 border-indigo-300 bg-indigo-50/60 px-4 py-1'
+      }
+      {...props}
+    />
+  ),
   table: ({ node, ...props }) => (
     <div className="my-4 overflow-x-auto rounded-xl border border-slate-200">
       <table className="w-full text-left text-sm" {...props} />
@@ -32,8 +45,13 @@ const components = {
 export default function Markdown({ children }) {
   return (
     <div className="mx-auto max-w-3xl text-[0.9375rem] leading-7 text-slate-700 sm:text-sm sm:leading-7">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} disallowedElements={['img']}>
-        {children}
+      <ReactMarkdown
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={rehypePlugins}
+        components={components}
+        disallowedElements={['img']}
+      >
+        {prepareMath(children)}
       </ReactMarkdown>
     </div>
   );

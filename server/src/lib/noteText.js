@@ -73,13 +73,14 @@ export function notePayloadFromUpload(file) {
 /**
  * Extracts readable text from a PDF buffer using unpdf (native ESM, no native deps).
  */
-export async function extractPdfText(buffer) {
+export async function extractPdfText(buffer, info = {}) {
   let pdf;
   try {
     pdf = await getDocumentProxy(new Uint8Array(buffer));
     // Page by page keeps line breaks (important for code) and page numbers.
     const result = await extractText(pdf, { mergePages: false });
     const pages = Array.isArray(result?.text) ? result.text : [result?.text ?? ''];
+    info.pages = pages.length; // includes pages with no readable text
     return pages
       .map((text, i) => (text.trim() ? `Page ${i + 1}\n${text.trim()}` : ''))
       .filter(Boolean)
@@ -122,7 +123,8 @@ export async function notePayloadFromPdf(file, { extractor = extractPdfText } = 
     throw new InputError('File does not have a valid PDF signature', 415);
   }
 
-  const rawText = await extractor(buffer);
+  const info = {};
+  const rawText = await extractor(buffer, info);
   const normalized = normalizeNoteText(rawText);
   if (!normalized) {
     throw new InputError(
@@ -134,5 +136,5 @@ export async function notePayloadFromPdf(file, { extractor = extractPdfText } = 
   const content = validateNoteContent(normalized);
   const baseName = fileName.slice(0, fileName.length - extension.length);
   const title = cleanTitle(baseName) || 'Uploaded PDF note';
-  return { title, content, source: 'upload', fileName };
+  return { title, content, source: 'upload', fileName, sourcePages: info.pages ?? null };
 }

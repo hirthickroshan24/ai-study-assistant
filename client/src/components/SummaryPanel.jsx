@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useApi } from '../hooks/useApi.js';
 import { apiRequest } from '../lib/api.js';
 import { formatDateTime } from '../lib/format.js';
+import { ranges, sourceSections } from '../lib/sourceSections.js';
 import Icon from './Icon.jsx';
 import { Alert, Button, EmptyState, Loading, ProgressBar, SectionTitle, Spinner } from './ui.jsx';
 
@@ -62,9 +63,52 @@ function QuickOverview({ summary }) {
   );
 }
 
+function Coverage({ coverage, checked }) {
+  const { kind, total, totalKnown, readable, noText, notMentioned } = coverage;
+  const gaps = noText.length > 0 || notMentioned?.length > 0;
+  return (
+    <div className={`rounded-xl border px-4 py-3 text-sm ${gaps ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-slate-200 text-slate-600'}`}>
+      <p>
+        Text read from {kind.toLowerCase()}s {ranges(readable)}
+        {totalKnown ? ` (${readable.length} of ${total} in the file)` : ''}.
+      </p>
+      {noText.length > 0 && (
+        <p className="mt-1">No readable text, so not explained: {kind.toLowerCase()} {ranges(noText)}. Text inside images is not read.</p>
+      )}
+      {!totalKnown && <p className="mt-1">To check for unread {kind.toLowerCase()}s at the end, upload the file again as a new note.</p>}
+      {checked && notMentioned &&
+        (notMentioned.length ? (
+          <p className="mt-1">Not mentioned in these notes: {kind.toLowerCase()} {ranges(notMentioned)}.</p>
+        ) : (
+          <p className="mt-1">Every {kind.toLowerCase()} with text is mentioned in these notes.</p>
+        ))}
+    </div>
+  );
+}
+
+function OriginalText({ content }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="rounded-xl border border-slate-200 px-4" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="py-3 text-sm font-semibold text-slate-900">Original document text (no AI changes)</summary>
+      {open && (
+        <div className="space-y-4 pb-4">
+          {sourceSections(content).map((section, i) => (
+            <div key={i}>
+              {section.title && <h4 className="text-xs font-semibold uppercase tracking-wide text-indigo-600">{section.title}</h4>}
+              <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{section.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </details>
+  );
+}
+
 export default function SummaryPanel({ note, onSummaryUpdated }) {
   const { data, loading, error: loadError, reload, setData } = useApi(`/api/ai/notes/${note.id}/materials`);
   const [mode, setMode] = useState('quick');
+  const [showPrevious, setShowPrevious] = useState(false);
   const [job, setJob] = useState(null); // { mode, completed, total, wait }
   const [failure, setFailure] = useState(null); // { mode, message }
   const active = useRef(true);
@@ -223,16 +267,32 @@ export default function SummaryPanel({ note, onSummaryUpdated }) {
         </p>
       )}
 
+      {mode !== 'quick' && material?.coverage && (
+        <Coverage coverage={material.coverage} checked={mode === 'detailed' && hasResult && !material.outdated} />
+      )}
+      {mode !== 'quick' && <OriginalText content={note.content} />}
+
       {!data ? (
         loading && <Loading label="Loading saved study notes..." />
       ) : hasResult ? (
         <div className="animate-rise space-y-3">
           {mode !== 'quick' ? (
-            <article className="border-t border-slate-200 pt-4 sm:rounded-2xl sm:border sm:p-6">
-              <Suspense fallback={<Loading label="Loading notes..." />}>
-                <Markdown>{material.content}</Markdown>
-              </Suspense>
-            </article>
+            <>
+              <p className="text-xs text-slate-500">
+                AI-written from your document. Boxes marked “Added by AI” go beyond it; check the original text when in doubt.
+                Notes generated before this update have no boxes.
+              </p>
+              {material.previous && (
+                <Button variant="secondary" size="sm" onClick={() => setShowPrevious((v) => !v)}>
+                  {showPrevious ? 'Show latest version' : 'Show previous version'}
+                </Button>
+              )}
+              <article className="border-t border-slate-200 pt-4 sm:rounded-2xl sm:border sm:p-6">
+                <Suspense fallback={<Loading label="Loading notes..." />}>
+                  <Markdown>{showPrevious && material.previous ? material.previous.content : material.content}</Markdown>
+                </Suspense>
+              </article>
+            </>
           ) : (
             <QuickOverview summary={summary} />
           )}

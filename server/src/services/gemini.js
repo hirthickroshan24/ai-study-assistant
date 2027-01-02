@@ -202,8 +202,10 @@ export async function generateText({
       resolvedTimeout
     );
 
-    // A cut-off answer must not be saved as if it were complete.
-    if (failOnTruncation && response?.candidates?.[0]?.finishReason === 'MAX_TOKENS') {
+    // A cut-off answer must not be saved as if it were complete. Gemini can also stop
+    // early for other reasons (for example RECITATION or SAFETY) with partial text.
+    const finishReason = response?.candidates?.[0]?.finishReason;
+    if (failOnTruncation && finishReason && finishReason !== 'STOP') {
       throw new GeminiServiceError('AI response was cut off. Please try again.', {
         status: 502,
         code: 'GEMINI_TRUNCATED',

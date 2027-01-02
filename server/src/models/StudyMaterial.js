@@ -7,7 +7,11 @@ const partSchema = new mongoose.Schema(
 
 // Work in progress. The last finished result stays available until this one completes.
 const draftSchema = new mongoose.Schema(
-  { sourceHash: { type: String, required: true }, parts: { type: [partSchema], default: [] } },
+  {
+    sourceHash: { type: String, required: true },
+    version: { type: Number, default: 1 },
+    parts: { type: [partSchema], default: [] },
+  },
   { _id: false }
 );
 
@@ -21,6 +25,9 @@ const studyMaterialSchema = new mongoose.Schema(
     content: { type: String, default: '' },
     missing: { type: [String], default: [] },
     sourceHash: { type: String, default: '' },
+    // The result replaced by the last regeneration, so it is never lost by one click.
+    previousContent: { type: String, default: '' },
+    previousGeneratedAt: { type: Date, default: null },
     generatedAt: { type: Date, default: null },
     draft: { type: draftSchema, default: null },
   },

@@ -1,14 +1,18 @@
 import { createHash } from 'node:crypto';
 import { StudyMaterial } from '../models/StudyMaterial.js';
 import { recordActivity } from '../lib/activity.js';
+import { coverageOf } from '../lib/coverage.js';
 import { GeminiServiceError } from '../services/gemini.js';
-import { MODES, RETRYABLE_CODES, assemble, planSteps, runStep } from '../services/studyService.js';
+import { MODES, PROMPT_VERSION, RETRYABLE_CODES, assemble, planSteps, runStep } from '../services/studyService.js';
 
 const hashOf = (text) => createHash('sha256').update(text).digest('hex');
 const RATE_LIMIT_WAIT_SECONDS = 30;
 
+const currentDraft = (doc, hash) =>
+  Boolean(doc?.draft && doc.draft.sourceHash === hash && doc.draft.version === PROMPT_VERSION);
+
 function progressOf(note, doc, mode) {
-  if (!doc?.draft || doc.draft.sourceHash !== hashOf(note.content)) return null;
+  if (!currentDraft(doc, hashOf(note.content))) return null;
   return { completed: doc.draft.parts.length, total: planSteps(note.content, mode).total };
 }
 
@@ -29,6 +33,10 @@ function describe(note, doc, mode) {
     generatedAt: doc?.generatedAt ?? null,
     outdated: Boolean(doc?.content && doc.sourceHash !== hash),
     progress: progressOf(note, doc, mode),
+    coverage: coverageOf(note, mode === 'detailed' && doc?.sourceHash === hash ? doc.content : ''),
+    previous: doc?.previousContent
+      ? { content: doc.previousContent, generatedAt: doc.previousGeneratedAt }
+      : null,
   };
 }
 
@@ -66,8 +74,8 @@ export function materialRoutes(router, loadOwnedNote, handleError) {
         new StudyMaterial({ owner: req.user._id, deck: note.deck, note: note._id, mode });
 
       // Unfinished work for an older version of the note cannot be reused.
-      if (req.body?.restart === true || doc.draft?.sourceHash !== sourceHash) {
-        doc.draft = { sourceHash, parts: [] };
+      if (req.body?.restart === true || !currentDraft(doc, sourceHash)) {
+        doc.draft = { sourceHash, version: PROMPT_VERSION, parts: [] };
       }
 
       const part = await runStep({ content: note.content, mode, parts: doc.draft.parts });
@@ -84,6 +92,10 @@ export function materialRoutes(router, loadOwnedNote, handleError) {
         note.aiSummary = result.summary;
         await note.save();
       } else {
+        if (doc.content) {
+          doc.previousContent = doc.content;
+          doc.previousGeneratedAt = doc.generatedAt;
+        }
         doc.content = result.content;
         doc.missing = result.missing;
       }
